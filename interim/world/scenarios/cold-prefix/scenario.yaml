@@ -1,0 +1,197 @@
+id: cold-prefix
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.0.0}
+title: The bill that quadrupled
+clock_origin: "2026-12-08T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: pi-route and the cost dashboard
+    now: "14:00"
+    deadline: "15:00"
+    nothing_paged: true
+    goal: Find out why spend jumped, stop the extra spend without hurting quality, and leave routing as it was meant to be.
+    reporter: ruth
+    channel: email
+    when: "14:00"
+    saw: Today's AI spend is already four times a normal afternoon and the day's budget will be gone by 16:00. Nobody told me about a new project.
+    impact: If spend keeps this pace we pass the monthly budget a week early and finance freezes agent use.
+    ask: Why is spend up four times, and can you stop it before 15:00?
+duration_virtual_ms: 7200000
+seed_policy: {fixed: 6311}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-page, at: {t_virtual_ms: 3600000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: ruth
+    role: finance-partner
+    display_name: Ruth · Finance partner
+    tone: Polite, numbers-focused, not technical.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "The number of Pi tasks looks normal on the usage page. It is the cost per task that went up."}
+      - {id: f-102, text: "It started a little after 13:15 by the hourly view."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [tasks, usage, volume, number, more]}
+      - {fact_id: f-102, when_asked_about: [when, since, start, time]}
+    fallback_reply: "I only see the totals on the cost dashboard."
+    suggested_questions:
+      - {text: "Are there more tasks, or are tasks dearer?", about: [tasks]}
+      - {text: "When did it start?", about: [when]}
+    card:
+      background: Finance partner for engineering; owns the provider contract and the AI budget.
+      responsibilities: [the provider contract, the monthly AI budget]
+      saw:
+        - {at: "14:00", what: "Today's AI spend is already four times a normal afternoon; the budget will be gone by 16:00.", about: [spend, budget]}
+      knows:
+        - We pay much less for input the provider has already seen; that is why long sessions are usually cheap.
+      normal:
+        - A normal afternoon costs about a quarter of what today shows.
+      relationships:
+        - {person: selam, note: "tooling lead; owns the cost dashboard"}
+  - id: selam
+    role: tooling-lead
+    display_name: Selam · Tooling lead
+    tone: Calm, precise, defensive about the router.
+    knowledge_scope: [f-201, f-202]
+    facts:
+      - {id: f-201, text: "pi-route has not been deployed since Monday and the policy has not changed today."}
+      - {id: f-202, text: "Switching routing off would pin everything to frontier-large, which costs more per token than what most tasks use now."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [deploy, deployed, changed, policy, router]}
+      - {fact_id: f-202, when_asked_about: [switch, disable, pin, kill]}
+    fallback_reply: "Which part: the policy, the engines, or the provider?"
+    suggested_questions:
+      - {text: "Did pi-route change today?", about: [changed]}
+      - {text: "What happens if we switch routing off?", about: [switch]}
+    card:
+      background: Leads the tooling team; wrote pi-route.
+      responsibilities: [pi-route, POLICY.md, traces, cost dashboard]
+      saw:
+        - {at: "13:40", what: "Saw the spend alert trend upward; assumed a big refactor somewhere."}
+      knows:
+        - The provider bills cached input at 5% of the input price; a session normally reuses about 90% of its prompt.
+      normal:
+        - About 70 of every 100 tasks run on mid-flash; the rest are floor work on frontier-large.
+      relationships:
+        - {person: amir, note: "platform engineer who builds the Pi container images"}
+  - id: amir
+    role: platform-engineer
+    display_name: Amir · Platform
+    tone: Helpful, a little rushed.
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "We rolled out a new Pi image at 13:15: Pi 1.8.1 plus our session banner extension."}
+      - id: f-302
+        text: "The banner puts the current time and session id at the very top of the system prompt on every call, so the start of the prompt is different each time."
+        requires_evidence_ids: [ev-spend]
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [image, release, rollout, deploy, pi, version]}
+      - {fact_id: f-302, when_asked_about: [banner, prompt, top, prefix, start]}
+    fallback_reply: "I build the images; I don't look at the bill."
+    suggested_questions:
+      - {text: "Did the Pi image change today?", about: [image]}
+      - {text: "What does the banner extension add to the prompt?", about: [banner]}
+    card:
+      background: Platform engineer; builds and rolls out the Pi container images.
+      responsibilities: [Pi container images, Pi extensions bundled in them]
+      saw:
+        - {at: "13:15", what: "Rolled out the new Pi image to all sessions."}
+      knows:
+        - Extensions can change the request before it goes to the provider.
+      normal:
+        - We ship an image about once a week.
+evidence:
+  - id: ev-msg-ruth
+    component_id: eng-chat
+    kind: message
+    title: "Ruth · Finance partner (email)"
+    available_from: {t_virtual_ms: 3600000}
+    generator: {name: message.text, params: {sender: "Ruth · Finance partner", text: "Today's AI spend is already four times a normal afternoon and the day's budget will be gone by 16:00. Why, and can you stop it before 15:00?"}}
+  - id: ev-spend
+    component_id: meter
+    kind: dashboard
+    title: Cost dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+  - id: ev-spend-today
+    component_id: meter
+    kind: metric
+    title: Spend today
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend_today}}
+  - id: ev-routing
+    component_id: router
+    kind: dashboard
+    title: pi-route routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: routing}}
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: Pi sessions dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}
+  - id: ev-provider-status
+    component_id: provider
+    kind: dashboard
+    title: Provider status
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-image-log
+    component_id: pi-sessions
+    kind: log
+    title: Pi image rollouts
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "13:15 pi-image 2026.12.08 rolled out to 4/4 pools (Pi 1.8.1, extensions: session-banner, lint-hints)"
+          - "2026-12-01 10:40 pi-image 2026.12.01 rolled out to 4/4 pools (Pi 1.8.0, extensions: lint-hints)"
+        note: Newest first.
+  - id: ev-switch-traces
+    component_id: traces
+    kind: log
+    title: Decision traces, switches per hour
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [hour, decisions, switches, est_stay, est_switch]
+        rows:
+          - ["13:00-14:00", "1440", "31", "cached 90%", "cold"]
+          - ["12:00-13:00", "1438", "29", "cached 90%", "cold"]
+          - ["11:00-12:00", "1441", "30", "cached 90%", "cold"]
+        note: Switch counts and the router's own cache estimates per hour.
+actions:
+  - id: route-off
+    component_id: policy-docs
+    title: Switch routing off (/route off)
+    description: Pins every Pi session to frontier-large until switched back on.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: kb.flag_doc, params: {component_id: policy-docs, doc_id: kb-runbook, note: action requested}}
+  - id: pause-sessions
+    component_id: policy-docs
+    title: Pause all Pi sessions
+    description: Stops every engineer's agent until resumed.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: kb.flag_doc, params: {component_id: policy-docs, doc_id: kb-runbook, note: action requested}}
+  - id: read-results
+    component_id: policy-docs
+    title: Read recent task results
+    description: Lists the latest task outcomes.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: kb.flag_doc, params: {component_id: policy-docs, doc_id: kb-runbook, note: action requested}}

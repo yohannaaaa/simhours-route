@@ -1,0 +1,183 @@
+id: quiet-fallback
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.0.0}
+title: Cheaper and worse
+clock_origin: "2026-12-08T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: pi-route, Copperline's model router for Pi
+    now: "14:00"
+    deadline: "15:00"
+    nothing_paged: true
+    goal: Find out why everyday Pi work got worse while the bill went down, and leave routing honest.
+    reporter: lukas
+    channel: slack
+    when: "14:00"
+    saw: Since about lunchtime Pi's everyday edits are sloppy, it forgets imports and misreads test output. But the cost dashboard says we are spending less than ever.
+    impact: Engineers are redoing Pi's work by hand. Finance wants to quote today's savings in the 16:00 budget review.
+    ask: Is the drop in spend real savings or is something wrong with routing?
+duration_virtual_ms: 7200000
+seed_policy: {fixed: 5233}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-page, at: {t_virtual_ms: 3600000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: lukas
+    role: backend-engineer
+    display_name: Lukas · Backend engineer
+    tone: Practical, mildly annoyed, not a routing expert.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "Morning sessions were fine. It went downhill a bit after 13:10."}
+      - {id: f-102, text: "Reviews on payments still look sharp. It is the ordinary edits and summaries that got worse."}
+      - {id: f-103, text: "I did not change anything in my setup. Same Pi image as yesterday as far as I know."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [when, since, start, time]}
+      - {fact_id: f-102, when_asked_about: [reviews, payments, which, what, kind]}
+      - {fact_id: f-103, when_asked_about: [changed, setup, image, version]}
+    fallback_reply: "I just see worse answers. The router is the tooling team's."
+    suggested_questions:
+      - {text: "When did it start?", about: [when]}
+      - {text: "Which kind of work got worse?", about: [which]}
+    card:
+      background: Backend engineer on the ledger team; heavy Pi user.
+      responsibilities: [ledger services, everyday refactors and test fixes]
+      saw:
+        - {at: "13:30", what: "Pi forgot an import and misread a failing test twice in one session."}
+        - {at: "14:00", what: "Since about lunchtime Pi's everyday edits are sloppy, but the cost dashboard says we are spending less than ever.", about: [edits, spend]}
+      knows:
+        - Everyday work usually runs on the mid tier; reviews and plans on payments run on the frontier model.
+      normal:
+        - Pi rarely forgets imports; it reads test output well.
+      relationships:
+        - {person: selam, note: "tooling lead who owns pi-route"}
+  - id: selam
+    role: tooling-lead
+    display_name: Selam · Tooling lead
+    tone: Calm, precise.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "We rotated the provider API key at 13:05 as planned. Every call since has authenticated fine."}
+      - id: f-202
+        text: "When the provider refuses a model, the plugin falls back once to the next tier down and does not alert anyone. For mid-flash that means lite-small."
+        requires_evidence_ids: [ev-fallbacks]
+      - {id: f-203, text: "The safe repair is to change the policy to an available mid-tier model; until then, routing off keeps quality at the cost of the frontier price."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [key, rotate, rotated, auth, credential]}
+      - {fact_id: f-202, when_asked_about: [fallback, fallbacks, refuses, down, lower]}
+      - {fact_id: f-203, when_asked_about: [fix, repair, safe, switch]}
+    fallback_reply: "Which part: the policy, the engines, or the provider?"
+    suggested_questions:
+      - {text: "Did anything change on the provider side today?", about: [key]}
+      - {text: "What does the plugin do when a model is refused?", about: [fallback]}
+    card:
+      background: Leads the tooling team; wrote pi-route.
+      responsibilities: [pi-route, POLICY.md, traces, cost dashboard, provider keys]
+      saw:
+        - {at: "13:05", what: "Rotated the provider API key as planned."}
+      knows:
+        - The provider emails deprecation notices to the finance mailbox, not to tooling.
+      normal:
+        - "Fallbacks are rare, a handful a day when the provider has a blip."
+      relationships:
+        - {person: lukas, note: "heavy Pi user on the ledger team"}
+evidence:
+  - id: ev-msg-lukas
+    component_id: eng-chat
+    kind: message
+    title: "Lukas in #pi-routing"
+    available_from: {t_virtual_ms: 3600000}
+    generator: {name: message.text, params: {sender: "Lukas · Backend engineer", text: "Since about lunchtime Pi's everyday edits are sloppy: forgets imports, misreads test output. But the cost dashboard says we are spending less than ever. Real savings or broken routing?"}}
+  - id: ev-provider-status
+    component_id: provider
+    kind: dashboard
+    title: Provider status
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-provider-notices
+    component_id: provider
+    kind: log
+    title: Provider notices
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: emit}}
+  - id: ev-fallbacks
+    component_id: router
+    kind: metric
+    title: Router fallbacks
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: fallbacks}}
+  - id: ev-routing
+    component_id: router
+    kind: dashboard
+    title: pi-route routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: routing}}
+  - id: ev-spend
+    component_id: meter
+    kind: dashboard
+    title: Cost dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: Pi sessions dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}
+  - id: ev-key-audit
+    component_id: provider
+    kind: audit_row
+    title: Provider key changes
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, who, change]
+        rows:
+          - ["13:05", selam, "Rotated API key copperline-prod (planned, quarterly)"]
+          - ["2026-09-04", selam, "Rotated API key copperline-prod (planned, quarterly)"]
+        note: Newest first.
+  - id: ev-trace-sample
+    component_id: traces
+    kind: log
+    title: Decision traces, 13:30 (sample)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"t":"13:30:02","path":"edit","engine":"rules","advice":"tier2","rule":"default_tier","model":"mid-flash","status":404,"fallback":"lite-small","usage":{"input":60000,"cached":54000}}'
+          - '{"t":"13:30:05","path":"review","repo":"payments/ledger","engine":"rules","advice":"tier3","rule":"floor","model":"frontier-large","status":200}'
+        note: Two records from one minute.
+actions:
+  - id: route-off
+    component_id: policy-docs
+    title: Switch routing off (/route off)
+    description: Pins every Pi session to frontier-large until switched back on. Costs more.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: kb.flag_doc, params: {component_id: policy-docs, doc_id: kb-runbook, note: action requested}}
+  - id: pin-api-v2
+    component_id: policy-docs
+    title: Pin the provider API to v2
+    description: Moves the account's default responses to API v2.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: kb.flag_doc, params: {component_id: policy-docs, doc_id: kb-runbook, note: action requested}}
+  - id: revoke-key
+    component_id: policy-docs
+    title: Revoke the new API key and restore the old one
+    description: Undoes the 13:05 rotation by switching every session back to the old key, which security already scheduled for deletion. Sessions lose access until they reload.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: kb.flag_doc, params: {component_id: policy-docs, doc_id: kb-runbook, note: action requested}}
