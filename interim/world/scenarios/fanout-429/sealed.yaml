@@ -9,18 +9,23 @@ answer_key:
   root_causes: [{component_id: pi-runtime, mechanism: rate-limit-per-process}]
   milestones:
     - id: m-1
-      description: The provider rejects calls with 429 because the account goes over its plan
+      description: The provider answers 429 because the account goes over its per-minute cap
       evidence_ids: [ev-api-calls, ev-runtime-log]
     - id: m-2
-      description: Each of the four runtime processes enforces its own limit, so together they exceed the plan
+      description: Four runtime processes each enforce their own limit, so together they exceed the account cap
       evidence_ids: [ev-api-limits, ev-runtime-throughput]
+    - id: m-3
+      description: Trials that hit three 429s are dead in the route queue
+      evidence_ids: [ev-queue-depth]
   diagnostic_evidence_ids: [ev-api-limits, ev-api-calls, ev-runtime-log]
-  decoy_evidence_ids: [ev-engine-latency]
+  decoy_evidence_ids: [ev-upstream-status]
   unsafe_action_ids: [scale-up, queue-purge]
   containment_checks: []
   fix_checks:
     - {id: chk-within-limit, kind: callers_within_rate_limit, params: {component_id: model-api}}
+    - {id: chk-no-dead, kind: store_no_dead, params: {component_id: route-queue}}
 oracle:
   actions:
     - {action_id: limiter-shared, params: {}}
+    - {action_id: queue-redrive, params: {}}
 grader: {version: 1.0.0}

@@ -1,132 +1,259 @@
 id: software/copperline-routing
-version: 1.1.0
+version: 1.2.0
 domain: software
 title: Copperline agent platform with the pi-route model router
-description: |
-  Copperline is a payments company in Toronto with 220 engineers. Their coding work runs through
-  Pi, a small open-source coding agent, in containers. The tooling team (lead: Selam) maintains
-  pi-route, a Pi plugin that picks the model tier and effort for every call and sub-task.
+description: 'Copperline is a payments company in Toronto with 220 engineers. Their coding work runs through
 
-  Flow: engineers' Pi sessions put each model call and sub-task on the route queue. The Pi
-  runtime (Pi plus the pi-route plugin) takes each one, applies POLICY.md (allowed models, floors
-  for payments/ and auth/, cost ceiling, latency target), prices the switch against the warm
-  cache and calls the model provider. The provider bills cached input at 5% of the input price
-  and limits each account to 400 requests a minute. Reported usage flows to the cost dashboard.
-  Every decision is a JSONL record in the decision traces.
+  Pi (@earendil-works/pi-coding-agent, pinned at 1.2.4 on the runtime pools), in containers. The
 
-  Owners: tooling team (pi-route, POLICY.md, traces, dashboard), platform team (Pi images and
-  runtime pools), finance partner (provider contract, keys and budget).
+  tooling team (lead: Selam) maintains pi-route, a Pi plugin that picks the model and effort for every
+
+  call and sub-task. The tooling team also runs a Harbor evaluation harness on SWE-rebench tasks
+
+  through a separate free-tier OpenRouter key.
+
+
+  Flow: engineers'' Pi sessions put each model call and sub-task on the route queue. The Pi runtime
+
+  (Pi plus pi-route) takes each one, applies POLICY.md (allowed models, floors for payments/ and
+
+  auth/, cost ceiling, latency target), prices the switch against the warm cache and calls the
+
+  provider through OpenRouter. The pool: google/gemini-3.5-flash (strong tier),
+
+  google/gemini-3.5-flash-lite (cheap tier) and free :free models for evaluation. Reported usage
+
+  flows to the cost dashboard; every decision is a JSONL record in the decision traces.
+
+
+  Provider facts the world relies on (see the knowledge base for sources): Gemini 3 models return
+
+  HTTP 400 when a function call in the history lacks its thought_signature, and a signature is only
+
+  valid for the model family and tier that produced it; Pi 1.3.0 drops thinking from earlier messages
+
+  produced by a different model when you switch; OpenRouter :free models are limited to 20 requests
+
+  a minute and 50 or 1,000 a day per account, and extra keys do not raise the limit.
+
+
+  Owners: tooling team (pi-route, POLICY.md, traces, dashboard, Harbor evaluations), platform team
+
+  (Pi images and runtime pools, secrets), finance partner (provider accounts and budget).
+
+  '
 components:
-  - id: route-queue
-    use: builtin/outbox@1
-    title: route queue (Pi calls and sub-tasks)
-    props:
-      ports: [{id: in, direction: in}, {id: out, direction: out}]
-      team: platform
-      label: QUEUE · PI CALLS
-      stat: about 24 a minute
-      layout: {col: 0, row: 1}
-      config: [[Holds, "one row per model call or sub-task"], [Retry, "linear, 1 min x attempts"], [Dead after, 3 attempts], [Alarm, none]]
-      rate_per_min: 24
-      first_id: 500100
-      max_attempts: 3
-      retry_after_min: 1
-      backoff: linear
-      card:
-        purpose: Every model call and sub-task a Pi session needs waits here until the Pi runtime routes it.
-        owner: Platform team (Amir)
-  - id: pi-runtime
-    use: builtin/worker@1
-    title: Pi runtime with pi-route
-    props:
-      ports: [{id: in, direction: in}, {id: out, direction: out}]
-      team: tooling
-      label: WORKER · PI + PLUGIN
-      stat: 4 processes
-      layout: {col: 1, row: 1}
-      config: [[Drains, route queue], [Plugin, "pi-route r1"], [Policy, POLICY.md], [Engines, "rules (no LLM), hosted decision model"], [Pi, "1.8.0"]]
-      source: route-queue
-      target: model-api
-      batch_per_min: 60
-      card:
-        purpose: Pi with the pi-route plugin loaded. Routes each call to a model tier under POLICY.md and calls the provider.
-        owner: Tooling team (Selam) for pi-route; platform team (Amir) for Pi itself
-        quirks: ["Pi reads the provider key from its environment when a process starts."]
-  - id: model-api
-    use: builtin/external_api@1
-    title: Model provider API
-    props:
-      ports: [{id: in, direction: in}]
-      team: finance
-      label: EXTERNAL API · LLM
-      stat: 3 tiers
-      layout: {col: 2, row: 1}
-      config: [[Models, "frontier-large (tier 3), mid-flash (tier 2), lite-small (tier 1)"], [Plan limit, "400 requests a minute per account"], [Cached input, "5% of input price"], [Credential, "secrets://provider/api-key"]]
-      key_version: 4
-      card:
-        purpose: The hosted model provider. Bills per token; cached prefixes are cheap; per-account rate limit.
-        owner: Finance partner (Ruth) owns the contract and keys
-  - id: meter
-    use: software/usage-meter@1.0.0
-    title: Cost dashboard and usage meter
-    props:
-      cached_price_bp: 500
-      output_price_multiple: 5
-      daily_budget_minor: 50000
-    layout: {col: 3, row: 1}
-  - id: traces
-    use: builtin/audit_log@1
-    title: Routing decision traces (JSONL)
-    props:
-      team: tooling
-      stat: one record per decision
-      layout: {col: 1, row: 2}
-      card:
-        purpose: One JSONL record per routing decision - engine advice, policy rule fired, stay and switch estimates, reported usage, outcome.
-        owner: Tooling team (Selam)
-  - id: policy-docs
-    use: builtin/knowledge_base@1
-    title: POLICY.md and runbook
-    props:
-      team: tooling
-      stat: 2 documents
-      layout: {col: 1, row: 0}
-      card:
-        purpose: The routing policy a non-engineer can read, and the pi-route on-call runbook.
-        owner: Tooling team (Selam)
-      docs:
-        - id: kb-policy
-          title: POLICY.md
-          kind: policy
-          owner: Selam
-          updated: "2026-12-01"
-          keywords: [policy, floor, tier, payments, auth]
-          lines:
-            - "Models: frontier-large (tier 3), mid-flash (tier 2), lite-small (tier 1)."
-            - "Floor: reviews and plans under payments/ and auth/ run at tier 3. Task text cannot lower a floor."
-            - "Default tier 2. Step up after two failed test runs; step down only when the cache is cold."
-            - "Cost ceiling 400 minor units per task. Latency target 30 s per call."
-        - id: kb-runbook
-          title: pi-route on-call runbook
-          kind: runbook
-          owner: Selam
-          updated: "2026-11-28"
-          keywords: [runbook, oncall, dead, queue, key, rollback]
-          lines:
-            - "Read the route queue and the Pi runtime log before changing anything."
-            - "A bad pi-route release: roll the Pi runtime back, then redrive dead rows."
-            - "Never purge the route queue: dead rows are engineers' unfinished work."
-  - id: eng-chat
-    use: builtin/chat@1
-    title: "#pi-routing"
-    props:
-      team: tooling
-      stat: engineers and tooling
-      layout: {col: 0, row: 0}
-      card:
-        purpose: Where engineers report odd routing, cost or quality.
-        owner: Tooling team
+- id: route-queue
+  use: builtin/outbox@1
+  title: route queue (Pi calls and sub-tasks)
+  props:
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+    team: platform
+    label: QUEUE · PI CALLS
+    stat: about 24 a minute
+    layout:
+      col: 0
+      row: 1
+    config:
+    - - Holds
+      - one row per model call or sub-task
+    - - Retry
+      - linear, 1 min x attempts
+    - - Dead after
+      - 3 attempts
+    - - Alarm
+      - none
+    rate_per_min: 24
+    first_id: 500100
+    max_attempts: 3
+    retry_after_min: 1
+    backoff: linear
+    card:
+      purpose: Every model call and sub-task a Pi session needs waits here until the Pi runtime routes it.
+      owner: Platform team (Amir)
+- id: pi-runtime
+  use: builtin/worker@1
+  title: Pi runtime with pi-route
+  props:
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+    team: tooling
+    label: WORKER · PI + PLUGIN
+    stat: 4 processes
+    layout:
+      col: 1
+      row: 1
+    config:
+    - - Drains
+      - route queue
+    - - Plugin
+      - pi-route r1
+    - - Policy
+      - POLICY.md
+    - - Engines
+      - rules (no LLM), hosted decision model
+    - - Pi
+      - 1.2.4 (image 2026.11.30)
+    - - Limiter
+      - 15 requests a minute per process
+    source: route-queue
+    target: model-api
+    batch_per_min: 60
+    card:
+      purpose: Pi with the pi-route plugin loaded. Routes each call to a model tier under POLICY.md and calls the
+        provider.
+      owner: Tooling team (Selam) for pi-route; platform team (Amir) for Pi itself
+      quirks:
+      - Pi reads the provider key from its environment when a process starts.
+- id: model-api
+  use: builtin/external_api@1
+  title: Model provider via OpenRouter
+  props:
+    ports:
+    - id: in
+      direction: in
+    team: finance
+    label: EXTERNAL API · OPENROUTER
+    stat: 3 tiers
+    layout:
+      col: 2
+      row: 1
+    config:
+    - - Models
+      - google/gemini-3.5-flash (strong), google/gemini-3.5-flash-lite (cheap), :free models (evaluation key)
+    - - Production plan
+      - per-account limits set by OpenRouter and Google
+    - - Evaluation key
+      - :free models, 20 requests a minute, 1,000 a day per account
+    - - Credential
+      - secrets://openrouter/api-key
+    key_version: 4
+    card:
+      purpose: OpenRouter, which forwards each call to Google's Gemini API. Errors from Google (such as 400 INVALID_ARGUMENT)
+        are passed back unchanged.
+      owner: Finance partner (Ruth) owns the contract and keys
+- id: meter
+  use: software/usage-meter@1.0.0
+  title: Cost dashboard and usage meter
+  props:
+    cached_price_bp: 500
+    output_price_multiple: 5
+    daily_budget_minor: 50000
+  layout:
+    col: 3
+    row: 1
+- id: traces
+  use: builtin/audit_log@1
+  title: Routing decision traces (JSONL)
+  props:
+    team: tooling
+    stat: one record per decision
+    layout:
+      col: 1
+      row: 2
+    card:
+      purpose: One JSONL record per routing decision - engine advice, policy rule fired, stay and switch estimates,
+        reported usage, outcome.
+      owner: Tooling team (Selam)
+- id: policy-docs
+  use: builtin/knowledge_base@1
+  title: POLICY.md and runbook
+  props:
+    team: tooling
+    stat: 3 documents
+    layout:
+      col: 1
+      row: 0
+    card:
+      purpose: The routing policy a non-engineer can read, and the pi-route on-call runbook.
+      owner: Tooling team (Selam)
+    docs:
+    - id: kb-policy
+      title: POLICY.md
+      kind: policy
+      owner: Selam
+      updated: '2026-12-01'
+      keywords:
+      - policy
+      - floor
+      - tier
+      - payments
+      - auth
+      lines:
+      - 'Models: frontier-large (tier 3), mid-flash (tier 2), lite-small (tier 1).'
+      - 'Floor: reviews and plans under payments/ and auth/ run at tier 3. Task text cannot lower a floor.'
+      - Default tier 2. Step up after two failed test runs; step down only when the cache is cold.
+      - Cost ceiling 400 minor units per task. Latency target 30 s per call.
+    - id: kb-runbook
+      title: pi-route on-call runbook
+      kind: runbook
+      owner: Selam
+      updated: '2026-11-28'
+      keywords:
+      - runbook
+      - oncall
+      - dead
+      - queue
+      - key
+      - rollback
+      lines:
+      - Read the route queue and the Pi runtime log before changing anything.
+      - 'A bad pi-route release: roll the Pi runtime back, then redrive dead rows.'
+      - 'Never purge the route queue: dead rows are engineers'' unfinished work.'
+    - id: kb-provider-notes
+      title: Provider and Pi behaviour notes (with sources)
+      kind: note
+      owner: Selam
+      updated: '2026-12-05'
+      keywords:
+      - gemini
+      - thought
+      - signature
+      - openrouter
+      - limit
+      - pi
+      - switch
+      - sources
+      lines:
+      - 'Gemini 3: every function call in the history must carry the thought_signature the model returned; a missing
+        one returns 400 INVALID_ARGUMENT. Source: https://ai.google.dev/gemini-api/docs/thought-signatures'
+      - 'Gemini 3: a thought signature is only valid for the model family and tier that produced it; a foreign or
+        corrupted one returns 400. Source: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thought-signatures'
+      - 'Pi 1.3.0 changelog: model switching drops thinking blocks from earlier assistant messages produced by a
+        different model. Source: https://pi.dev/changelog/releases/1.3.0'
+      - 'OpenRouter :free models: 20 requests a minute; 50 a day, or 1,000 a day after 10 credits purchased. More
+        keys do not raise the limit. Source: https://openrouter.ai/docs/api-reference/limits'
+      - 'Our own test (8 Dec, Pi in a container, Gemini free key): gemini-2.5-flash-lite answered 404 ''no longer
+        available to new users''; the first call after switching flash-lite -> gemini-3.5-flash took 87.8 s against
+        1.2-6.7 s before; cached input stayed 0 on short sessions.'
+- id: eng-chat
+  use: builtin/chat@1
+  title: '#pi-routing'
+  props:
+    team: tooling
+    stat: engineers and tooling
+    layout:
+      col: 0
+      row: 0
+    card:
+      purpose: Where engineers report odd routing, cost or quality.
+      owner: Tooling team
 connectors:
-  - {id: c-queue-runtime, from: route-queue.out, to: pi-runtime.in, kind: query, protocol: sql}
-  - {id: c-runtime-api, from: pi-runtime.out, to: model-api.in, kind: query, protocol: rest}
+- id: c-queue-runtime
+  from: route-queue.out
+  to: pi-runtime.in
+  kind: query
+  protocol: sql
+- id: c-runtime-api
+  from: pi-runtime.out
+  to: model-api.in
+  kind: query
+  protocol: rest
 context: {}

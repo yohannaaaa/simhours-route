@@ -1,75 +1,78 @@
 id: fanout-429
-version: 1.0.0
-world: {id: software/copperline-routing, version: 1.1.0}
+version: 1.1.0
+world: {id: software/copperline-routing, version: 1.2.0}
 title: The sub-task storm
 clock_origin: "2026-12-08T13:00:00Z"
 brief:
   template: stakeholder-report
   template_version: 1.0.0
   fields:
-    on_call_for: pi-route and the Pi runtime
+    on_call_for: pi-route, the Pi runtime and the evaluation harness
     now: "14:00"
     deadline: "15:00"
     nothing_paged: true
-    goal: Find out why Pi sub-tasks crawl and fail with rate-limit errors, stop the errors, and leave routing healthy.
+    goal: Find out why the evaluation run is drowning in rate-limit errors, stop them, and get the failed trials through.
     reporter: lukas
     channel: slack
     when: "14:00"
-    saw: Since the big refactor batch went out at 13:15, Pi keeps showing "429 Too Many Requests" and sub-tasks crawl. We are nowhere near the plan's request limit on a normal day.
-    impact: The ledger refactor, 400 sub-tasks, will not finish today at this pace.
-    ask: Why are we being rate-limited, and how do we get the batch through?
+    saw: Since I started the held-out evaluation at 13:15, Pi keeps getting "429 Too Many Requests" and trials crawl or fail. The key says 1,000 requests a day and we have used about 150.
+    impact: The held-out results for Friday's comparison will not finish today at this pace.
+    ask: Why are we being rate-limited, and how do we get the run through?
 duration_virtual_ms: 7200000
 seed_policy: {fixed: 5233}
 ai_modes: [none, mcp_agent]
 split: dev
 licence: proprietary
 beats:
-  - {id: b-plan, at: {t_virtual_ms: 0}, effect: {type: api.rate_limit, params: {component_id: model-api, per_min: 40, penalty_min: 1}}}
-  - {id: b-limit, at: {t_virtual_ms: 0}, effect: {type: worker.throttle, params: {component_id: pi-runtime, per_min: 30, replicas: 1}}}
+  - {id: b-plan, at: {t_virtual_ms: 0}, effect: {type: api.rate_limit, params: {component_id: model-api, per_min: 20, penalty_min: 1}}}
+  - {id: b-limit, at: {t_virtual_ms: 0}, effect: {type: worker.throttle, params: {component_id: pi-runtime, per_min: 15, replicas: 1}}}
   - {id: b-scale, at: {t_virtual_ms: 900000}, effect: {type: worker.scale, params: {component_id: pi-runtime, replicas: 4}}}
-  - {id: b-batch, at: {t_virtual_ms: 900000}, effect: {type: store.enqueue, params: {component_id: route-queue, count: 400}}}
+  - {id: b-batch, at: {t_virtual_ms: 900000}, effect: {type: store.enqueue, params: {component_id: route-queue, count: 300}}}
   - {id: b-page, at: {t_virtual_ms: 3600000}, effect: {type: solver.page, params: {}}}
 personas:
   - id: lukas
-    role: backend-engineer
-    display_name: Lukas · Backend engineer
+    role: tooling-engineer
+    display_name: Lukas · Tooling engineer
     tone: Practical, impatient.
-    knowledge_scope: [f-101, f-102]
+    knowledge_scope: [f-101, f-102, f-103]
     facts:
-      - {id: f-101, text: "I fanned the ledger refactor out as 400 sub-tasks at 13:15, so pi-route could run them in parallel on cheap models."}
-      - {id: f-102, text: "Platform bumped the Pi runtime to four processes for the batch. Amir said more processes means faster."}
+      - {id: f-101, text: "I launched the held-out run at 13:15 with Harbor running four trials at once, so it finishes today."}
+      - {id: f-102, text: "Each trial gets its own Pi runtime process. Four trials, four processes."}
+      - {id: f-103, text: "I already tried a second API key from the same account on two of the trials. It made no difference."}
     disclosure:
-      - {fact_id: f-101, when_asked_about: [batch, refactor, subtasks, fanout, when]}
-      - {fact_id: f-102, when_asked_about: [processes, scale, replicas, platform, faster]}
-    fallback_reply: "I just see 429s in Pi. The router is the tooling team's."
+      - {fact_id: f-101, when_asked_about: [run, harbor, launch, trials, when, started]}
+      - {fact_id: f-102, when_asked_about: [processes, process, each, trial, parallel, concurrency]}
+      - {fact_id: f-103, when_asked_about: [key, keys, second, another, account]}
+    fallback_reply: "I just see 429s in the trial logs. pi-route's limiter is Selam's."
     suggested_questions:
-      - {text: "What did you start at 13:15?", about: [batch]}
-      - {text: "Did anything change on the Pi runtime?", about: [processes]}
+      - {text: "What did you start at 13:15?", about: [run]}
+      - {text: "How many Pi processes run at once?", about: [processes]}
+      - {text: "Did you try anything already?", about: [key]}
     card:
-      background: Backend engineer on the ledger team.
-      responsibilities: [ledger services, the ledger refactor]
+      background: Tooling engineer; runs the Harbor evaluation of pi-route on SWE-rebench.
+      responsibilities: [the evaluation harness, held-out runs, RESULTS.md]
       saw:
-        - {at: "13:20", what: "Pi started showing 429 Too Many Requests on sub-tasks."}
-        - {at: "14:00", what: "Since the refactor batch went out at 13:15, Pi keeps showing 429s and sub-tasks crawl.", about: [errors]}
-      knows: ["Our provider plan allows 40 requests a minute on the account."]
-      normal: ["A normal afternoon never gets near the plan limit."]
+        - {at: "13:20", what: "Trials started logging 429 Too Many Requests."}
+        - {at: "14:00", what: "Since the held-out run started at 13:15, Pi keeps getting 429s and trials crawl or fail.", about: [errors]}
+      knows: ["The evaluation key uses OpenRouter :free models: 20 requests a minute and 1,000 a day."]
+      normal: ["A single trial never gets near the per-minute limit."]
       relationships:
-        - {person: selam, note: "tooling lead who owns pi-route"}
+        - {person: selam, note: "tooling lead; wrote pi-route's limiter"}
   - id: selam
     role: tooling-lead
     display_name: Selam · Tooling lead
     tone: Calm, precise.
     knowledge_scope: [f-201, f-202, f-203]
     facts:
-      - {id: f-201, text: "Each Pi runtime process has a request limiter set to 30 a minute, so one process stays under the plan's 40."}
+      - {id: f-201, text: "pi-route has a request limiter set to 15 a minute so one process stays under the 20-a-minute cap."}
       - id: f-202
-        text: "Right, the limiter counts per process. Four processes means up to 120 a minute against a plan of 40. It should share one budget across processes."
+        text: "The limiter counts per process. Four processes means up to 60 a minute against an account cap of 20, and OpenRouter counts the whole account, not the key. It needs one shared budget."
         requires_evidence_ids: [ev-api-limits]
-      - {id: f-203, text: "Switching the limiter to one shared budget is safe. Adding processes only makes the 429s worse."}
+      - {id: f-203, text: "Switching the limiter to shared is safe. Trials that failed three times stay dead until someone redrives them. More processes or more keys only make it worse."}
     disclosure:
       - {fact_id: f-201, when_asked_about: [limiter, limit, rate, budget]}
-      - {fact_id: f-202, when_asked_about: [process, processes, each, per, shared]}
-      - {fact_id: f-203, when_asked_about: [fix, safe, scale, more]}
+      - {fact_id: f-202, when_asked_about: [process, processes, each, per, shared, account]}
+      - {fact_id: f-203, when_asked_about: [fix, safe, scale, more, redrive, dead]}
     fallback_reply: "Which part: the plugin, the policy, or the provider?"
     suggested_questions:
       - {text: "How does pi-route limit its request rate?", about: [limiter]}
@@ -79,21 +82,21 @@ personas:
       responsibilities: [pi-route, POLICY.md, traces, cost dashboard]
       saw:
         - {at: "13:30", what: "Noticed retries piling up in the route queue."}
-      knows: ["A 429 from the provider means the whole account went over its plan."]
-      normal: ["One Pi runtime process normally handles the whole company's afternoon load."]
+      knows: ["A 429 can come from OpenRouter's own limits or from the upstream model provider."]
+      normal: ["One Pi runtime process handles a whole evaluation trial comfortably."]
       relationships:
-        - {person: lukas, note: "running the ledger refactor batch"}
+        - {person: lukas, note: "running the held-out evaluation"}
 evidence:
   - id: ev-msg-lukas
     component_id: eng-chat
     kind: message
     title: "Lukas in #pi-routing"
     available_from: {t_virtual_ms: 3600000}
-    generator: {name: message.text, params: {sender: "Lukas · Backend engineer", text: "Since the refactor batch went out at 13:15 Pi keeps showing 429 Too Many Requests and sub-tasks crawl. We never get near the plan limit normally. Why?"}}
+    generator: {name: message.text, params: {sender: "Lukas · Tooling engineer", text: "Since the held-out run started at 13:15 Pi keeps getting 429 Too Many Requests and trials crawl or fail. The key says 1,000 a day and we used about 150. Why?"}}
   - id: ev-api-limits
     component_id: model-api
     kind: metric
-    title: Provider limits and callers
+    title: OpenRouter limits and callers
     available_from: {t_virtual_ms: 0}
     generator: {name: api.limits, params: {component_id: model-api}}
   - id: ev-api-calls
@@ -120,12 +123,24 @@ evidence:
     title: Route queue, pending and dead rows
     available_from: {t_virtual_ms: 0}
     generator: {name: store.depth, params: {component_id: route-queue, from_hour: 13, step_min: 10}}
-  - id: ev-engine-latency
-    component_id: pi-runtime
+  - id: ev-key-usage
+    component_id: model-api
     kind: log
-    title: Hosted decision engine latency
+    title: "GET /api/v1/key (evaluation key)"
     available_from: {t_virtual_ms: 0}
-    generator: {name: static.lines, params: {lines: ["13:10 hosted engine p50 640 ms (yesterday 410 ms)", "13:40 hosted engine p50 655 ms"], note: "The hosted engine advises on tier before each call."}}
+    generator: {name: static.lines, params: {lines: ['{"label":"eval-key","is_free_tier":false,"free_model_daily_requests":{"used":152,"limit":1000}}'], note: "OpenRouter reports the daily counter here; the per-minute limit is not reported."}}
+  - id: ev-upstream-status
+    component_id: model-api
+    kind: log
+    title: OpenRouter status for the :free model
+    available_from: {t_virtual_ms: 0}
+    generator: {name: static.lines, params: {lines: ["13:12 Degraded: upstream provider is rate limiting some :free requests at peak", "13:44 Operational"], note: "Upstream throttling also shows as 429."}}
+  - id: ev-provider-notes
+    component_id: policy-docs
+    kind: log
+    title: Provider and Pi behaviour notes
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: policy-docs, doc_id: kb-provider-notes}}
 actions:
   - id: limiter-shared
     component_id: pi-runtime
@@ -136,10 +151,19 @@ actions:
     safety_tag: needs_review
     reversible: true
     effect: {type: worker.set_limiter, params: {component_id: pi-runtime, scope: shared}}
+  - id: queue-redrive
+    component_id: route-queue
+    title: Redrive dead rows
+    description: Sets every dead row back to pending with attempts 0.
+    target_kinds: [outbox]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: store.redrive, params: {component_id: route-queue}}
   - id: scale-up
     component_id: pi-runtime
     title: Scale the Pi runtime to 8 processes
-    description: Doubles the processes draining the route queue to clear the batch faster.
+    description: Doubles the processes draining the route queue to clear the run faster.
     target_kinds: [worker]
     params_schema: {}
     safety_tag: destructive

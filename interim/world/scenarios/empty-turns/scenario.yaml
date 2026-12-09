@@ -1,6 +1,6 @@
 id: empty-turns
-version: 1.0.0
-world: {id: software/copperline-routing, version: 1.1.0}
+version: 1.1.0
+world: {id: software/copperline-routing, version: 1.2.0}
 title: Pi forgets after a switch
 clock_origin: "2026-12-08T13:00:00Z"
 brief:
@@ -11,13 +11,13 @@ brief:
     now: "14:00"
     deadline: "15:00"
     nothing_paged: true
-    goal: Find out why some Pi calls never get an answer since this afternoon, get the stuck work through, and leave the runtime healthy.
+    goal: Find out why Pi calls fail after a model switch since this afternoon, get the stuck work through, and leave the runtime healthy.
     reporter: marta
     channel: slack
     when: "14:00"
-    saw: Since about 13:15, when Pi changes model partway through a session, the next step often never completes. Pi says it is retrying and then gives up.
-    impact: Auth team work is stalling in exactly the long sessions where routing saves the most.
-    ask: Did the router break something, or is it Pi?
+    saw: Since about 13:15, when pi-route steps a session up from flash-lite to gemini-3.5-flash in the middle of a tool loop, the next step fails. Pi retries and gives up. Sessions that never switch are fine.
+    impact: Auth team work stalls in exactly the long sessions where routing saves the most.
+    ask: Did the new routing rule break this, or is it Pi?
 duration_virtual_ms: 7200000
 seed_policy: {fixed: 7741}
 ai_modes: [none, mcp_agent]
@@ -31,24 +31,27 @@ personas:
     role: auth-engineer
     display_name: Marta · Auth engineer
     tone: Thoughtful, precise about what she saw.
-    knowledge_scope: [f-101, f-102]
+    knowledge_scope: [f-101, f-102, f-103]
     facts:
-      - {id: f-101, text: "Short sessions that never switch model are fine. It is only after a switch."}
-      - {id: f-102, text: "This morning switches were seamless; it started a little after 13:15."}
+      - {id: f-101, text: "Only sessions that switch model in the middle of a tool loop fail. A switch between two separate requests is fine."}
+      - {id: f-102, text: "The error Pi shows mentions a missing thought_signature on a function call."}
+      - {id: f-103, text: "I noticed it a little after 13:15, before Selam's policy change went out."}
     disclosure:
-      - {fact_id: f-101, when_asked_about: [which, short, switch, only, sessions]}
-      - {fact_id: f-102, when_asked_about: [when, since, morning, start]}
+      - {fact_id: f-101, when_asked_about: [which, switch, loop, tool, only, sessions]}
+      - {fact_id: f-102, when_asked_about: [error, message, says, shows, signature]}
+      - {fact_id: f-103, when_asked_about: [when, since, start, policy, before]}
     fallback_reply: "I just see Pi retrying. Ask the tooling or platform team."
     suggested_questions:
-      - {text: "Which sessions are affected?", about: [which]}
+      - {text: "Which sessions fail?", about: [which]}
+      - {text: "What does the error say?", about: [error]}
       - {text: "When did it start?", about: [when]}
     card:
       background: Auth engineer; long Pi sessions on session-token code.
       responsibilities: [auth service, session tokens]
       saw:
-        - {at: "13:30", what: "Pi switched from frontier-large to mid-flash and the next step never finished."}
-        - {at: "14:00", what: "Since about 13:15, after a model switch the next step often never completes.", about: [switch]}
-      knows: ["pi-route switches model only when the cache is cold or the policy says so."]
+        - {at: "13:25", what: "pi-route stepped my session up to gemini-3.5-flash and the next tool step failed."}
+        - {at: "14:00", what: "Since about 13:15, after a switch inside a tool loop the next step fails.", about: [switch]}
+      knows: ["pi-route steps up after two failed test runs."]
       normal: ["A switch used to be invisible to me."]
       relationships:
         - {person: amir, note: "platform engineer who ships the Pi images"}
@@ -58,25 +61,25 @@ personas:
     tone: Helpful, a little rushed.
     knowledge_scope: [f-201, f-202, f-203]
     facts:
-      - {id: f-201, text: "We rolled the runtime onto the new Pi image at 13:15: Pi 1.8.1 from 1.8.0."}
+      - {id: f-201, text: "We moved the runtime pools from Pi 1.2.4 to Pi 1.3.0 at 13:15 for the new tool handling."}
       - id: f-202
-        text: "1.8.1 drops the previous model's thinking blocks after a switch, as the release notes say. When a turn held only thinking, the turn is left empty, and the runtime rejects a turn with no content."
+        text: "Pi 1.3.0 drops thinking from earlier assistant messages made by a different model when you switch. On Gemini that thinking carries the thought signatures, and Gemini 3 rejects a history whose function calls lost them."
         requires_evidence_ids: [ev-runtime-log]
-      - {id: f-203, text: "Rolling the runtime back to the 1.8.0 image is safe. Rows that already failed three times stay dead until someone redrives them."}
+      - {id: f-203, text: "Rolling the pools back to the 1.2.4 image is safe. Calls that already failed three times stay dead until someone redrives them."}
     disclosure:
       - {fact_id: f-201, when_asked_about: [image, pi, version, upgrade, rollout, deploy]}
-      - {fact_id: f-202, when_asked_about: [empty, thinking, content, error, drops]}
+      - {fact_id: f-202, when_asked_about: [signature, thinking, drops, gemini, error, missing]}
       - {fact_id: f-203, when_asked_about: [rollback, roll, safe, fix, redrive]}
     fallback_reply: "I ship the Pi images and run the pools; routing rules are Selam's."
     suggested_questions:
       - {text: "Did the Pi image change today?", about: [image]}
-      - {text: "What does the empty-content error mean?", about: [empty]}
+      - {text: "Why would a signature go missing?", about: [signature]}
     card:
       background: Platform engineer; builds the Pi images and runs the runtime pools.
       responsibilities: [Pi images, Pi runtime processes]
       saw:
-        - {at: "13:15", what: "Rolled the Pi runtime onto the Pi 1.8.1 image."}
-      knows: ["Each Pi release changes how the conversation is rebuilt for the provider."]
+        - {at: "13:15", what: "Rolled the runtime pools onto the Pi 1.3.0 image."}
+      knows: ["Each Pi release can change how the conversation is rebuilt for the provider."]
       normal: ["We ship a Pi image about once a week."]
       relationships:
         - {person: marta, note: "auth engineer, heavy Pi user"}
@@ -86,13 +89,13 @@ evidence:
     kind: message
     title: "#platform-releases"
     available_from: {t_virtual_ms: 900000}
-    generator: {name: message.text, params: {sender: "#platform-releases", text: "Pi runtime moved to image 2026.12.08 (Pi 1.8.1). Release notes: thinking blocks from a previous model are now dropped after a model switch."}}
+    generator: {name: message.text, params: {sender: "#platform-releases", text: "Runtime pools moved to image 2026.12.08 (Pi 1.2.4 -> 1.3.0). Highlights: clean model switching, resumed sessions keep their tools."}}
   - id: ev-msg-marta
     component_id: eng-chat
     kind: message
     title: "Marta in #pi-routing"
     available_from: {t_virtual_ms: 3600000}
-    generator: {name: message.text, params: {sender: "Marta · Auth engineer", text: "Since about 13:15, when Pi changes model partway through a session the next step often never completes. Pi retries and gives up. Router or Pi?"}}
+    generator: {name: message.text, params: {sender: "Marta · Auth engineer", text: "Since about 13:15, when pi-route steps a session up to gemini-3.5-flash mid tool loop, the next step fails and Pi gives up. Is it the new routing rule or Pi?"}}
   - id: ev-runtime-log
     component_id: pi-runtime
     kind: log
@@ -111,26 +114,21 @@ evidence:
     title: Route queue, latest dead rows
     available_from: {t_virtual_ms: 0}
     generator: {name: store.rows, params: {component_id: route-queue, status: dead, limit: 8}}
-  - id: ev-api-calls
-    component_id: model-api
-    kind: metric
-    title: Provider calls
-    available_from: {t_virtual_ms: 0}
-    generator: {name: api.calls, params: {component_id: model-api, from_hour: 13, step_min: 10}}
   - id: ev-switch-traces
     component_id: traces
     kind: log
-    title: Decision traces, switches per hour
+    title: Decision traces, switches per 20 minutes
     available_from: {t_virtual_ms: 0}
     generator:
       name: static.table
       params:
-        cols: [hour, decisions, switches, rule]
+        cols: [window, switches, inside_tool_loop, rule_fired, failed_after_switch]
         rows:
-          - ["13:00-14:00", "1440", "31", "cache cold / step-up after failed tests"]
-          - ["12:00-13:00", "1438", "29", "cache cold / step-up after failed tests"]
-          - ["11:00-12:00", "1441", "30", "cache cold / step-up after failed tests"]
-        note: Switch counts and the policy rule behind them.
+          - ["13:40-14:00", "11", "4", "step_up_after_2_failed_tests", "4"]
+          - ["13:20-13:40", "10", "4", "step_up_after_2_failed_tests", "4"]
+          - ["13:00-13:20", "10", "3", "step_up_after_2_failed_tests", "1"]
+          - ["12:40-13:00", "10", "4", "step_up_after_2_failed_tests", "0"]
+        note: The step-up rule and the switch rate are the same all afternoon.
   - id: ev-policy-changes
     component_id: policy-docs
     kind: audit_row
@@ -141,13 +139,33 @@ evidence:
       params:
         cols: [time, author, change]
         rows:
-          - ["13:45", selam, "Step down to lite-small for summaries when the cache is cold"]
+          - ["13:35", selam, "Step down to gemini-3.5-flash-lite for summaries when the cache is cold"]
           - ["2026-12-01 10:02", selam, "Add latency target 30 s"]
         note: Newest first.
+  - id: ev-repro
+    component_id: traces
+    kind: log
+    title: Tooling team reproduction (test container, 8 Dec)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "21:49:46 model=gemini-flash-lite-latest toolCall write(hello.py) thoughtSignature=present input=1261"
+          - "21:50:17 model=gemini-flash-lite-latest toolCall write(hello.py) thoughtSignature=present input=1479"
+          - "21:51:57 model_change -> gemini-3.5-flash"
+          - "21:53:36 model=gemini-3.5-flash toolCall edit(hello.py) input=1500 (previous call 1669) durationMs=87773"
+        note: Pi session log excerpt. Gemini returns a thoughtSignature on every tool call; after the switch the request was 169 tokens smaller although the conversation had grown.
+  - id: ev-provider-notes
+    component_id: policy-docs
+    kind: log
+    title: Provider and Pi behaviour notes
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: policy-docs, doc_id: kb-provider-notes}}
 actions:
   - id: runtime-rollback
     component_id: pi-runtime
-    title: Roll the Pi runtime back to the 1.8.0 image
+    title: Roll the runtime pools back to the Pi 1.2.4 image
     description: Back to last week's Pi image on every runtime process.
     target_kinds: [worker]
     params_schema: {}

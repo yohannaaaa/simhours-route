@@ -1,6 +1,6 @@
 id: lost-subtasks
-version: 1.0.0
-world: {id: software/copperline-routing, version: 1.1.0}
+version: 1.1.0
+world: {id: software/copperline-routing, version: 1.2.0}
 title: Sub-tasks that never come back
 clock_origin: "2026-12-08T13:00:00Z"
 brief:
@@ -11,12 +11,12 @@ brief:
     now: "14:00"
     deadline: "15:00"
     nothing_paged: true
-    goal: Find out why Pi sub-tasks stop coming back, get the lost work done, and leave routing healthy.
+    goal: Find out why some Pi sub-tasks never come back, get the lost work done, and leave routing healthy.
     reporter: hana
     channel: slack
     when: "14:00"
-    saw: Since a bit after lunch, about one in five of my sub-tasks never comes back. Pi just says it is waiting for the sub-task.
-    impact: Refunds work is stuck; three engineers are blocked on the same thing.
+    saw: Since a bit after lunch, about one in five of my sub-tasks never comes back. Pi says it is waiting, then nothing.
+    impact: Refunds work is stuck; three engineers are blocked on the same sub-tasks.
     ask: Where are the sub-tasks going, and can we get them back?
 duration_virtual_ms: 7200000
 seed_policy: {fixed: 4127}
@@ -31,24 +31,27 @@ personas:
     role: payments-engineer
     display_name: Hana · Payments engineer
     tone: Direct, a little stressed, not a routing expert.
-    knowledge_scope: [f-101, f-102]
+    knowledge_scope: [f-101, f-102, f-103]
     facts:
-      - {id: f-101, text: "The lost ones are sub-tasks in long sessions where Pi had already switched model once. Fresh sessions are fine."}
+      - {id: f-101, text: "The lost ones are sub-tasks from long sessions on gemini-3.5-flash that were mid tool loop. Short sessions are fine."}
       - {id: f-102, text: "It started a bit after 13:20. The morning was normal."}
+      - {id: f-103, text: "Google's status page showed something around 13:30, so I assumed it was them. But it is still happening now."}
     disclosure:
-      - {fact_id: f-101, when_asked_about: [which, sessions, long, switch, switched, fresh]}
+      - {fact_id: f-101, when_asked_about: [which, sessions, long, tool, loop, short]}
       - {fact_id: f-102, when_asked_about: [when, since, start, morning]}
+      - {fact_id: f-103, when_asked_about: [google, status, provider, outage]}
     fallback_reply: "I only see Pi waiting. The routing is the tooling team's."
     suggested_questions:
       - {text: "Which sub-tasks get lost?", about: [which]}
       - {text: "When did it start?", about: [when]}
+      - {text: "Could it be the provider?", about: [provider]}
     card:
       background: Payments engineer; owns the refunds service.
       responsibilities: [refunds code, reviewing payments changes]
       saw:
         - {at: "13:35", what: "A sub-task I sent at 13:30 never came back."}
         - {at: "14:00", what: "About one in five of my sub-tasks never comes back since lunch.", about: [subtasks]}
-      knows: ["Pi hands sub-tasks to pi-route with a written spec instead of the whole history."]
+      knows: ["pi-route hands each sub-task to a fresh context with a written spec, often on the cheaper model."]
       normal: ["A sub-task normally comes back within a minute or two."]
       relationships:
         - {person: selam, note: "tooling lead who owns pi-route"}
@@ -58,19 +61,19 @@ personas:
     tone: Calm, precise.
     knowledge_scope: [f-201, f-202, f-203]
     facts:
-      - {id: f-201, text: "pi-route r2 went out at 13:20. It copies the parent's last reasoning summary into each sub-task spec so the child does not rediscover it."}
+      - {id: f-201, text: "pi-route r2 went out at 13:20. To save the child rediscovering things, it copies the parent's last tool-call parts into each sub-task spec, as they are."}
       - id: f-202
-        text: "Ah. When the parent switched provider, its reasoning block has no signature field, and r2 reads that field without a fallback."
+        text: "Those parts carry Gemini thought signatures. A signature is only valid for the model tier that made it, so when the child runs on gemini-3.5-flash-lite and the parent was on gemini-3.5-flash, Google rejects the request with 400 INVALID_ARGUMENT."
         requires_evidence_ids: [ev-runtime-log]
-      - {id: f-203, text: "Rolling back to r1 is safe: r1 just never copied the reasoning. Dead rows only come back if someone redrives them."}
+      - {id: f-203, text: "Rolling back to r1 is safe: r1 wrote plain-text specs. Dead rows only come back if someone redrives them after the rollback."}
     disclosure:
-      - {fact_id: f-201, when_asked_about: [release, r2, deploy, changed, change]}
-      - {fact_id: f-202, when_asked_about: [keyerror, signature, error, field, reasoning]}
+      - {fact_id: f-201, when_asked_about: [release, r2, deploy, changed, change, spec]}
+      - {fact_id: f-202, when_asked_about: [invalid, signature, error, tier, rejected]}
       - {fact_id: f-203, when_asked_about: [rollback, roll, safe, fix, redrive]}
     fallback_reply: "Which part: the plugin, the policy, or the provider?"
     suggested_questions:
       - {text: "Did pi-route change today?", about: [release]}
-      - {text: "What does that error mean?", about: [error]}
+      - {text: "Why would Google reject the request?", about: [signature]}
       - {text: "Is a rollback safe?", about: [rollback]}
     card:
       background: Leads the tooling team; wrote pi-route.
@@ -87,7 +90,7 @@ evidence:
     kind: message
     title: "#releases"
     available_from: {t_virtual_ms: 1200000}
-    generator: {name: message.text, params: {sender: "#releases", text: "pi-route r2 rolled out: sub-task specs now carry the parent's last reasoning summary."}}
+    generator: {name: message.text, params: {sender: "#releases", text: "pi-route r2 rolled out: sub-task specs now include the parent's last tool calls verbatim, so children start with the parent's findings."}}
   - id: ev-msg-hana
     component_id: eng-chat
     kind: message
@@ -118,6 +121,20 @@ evidence:
     title: Pi runtime /health
     available_from: {t_virtual_ms: 0}
     generator: {name: worker.health, params: {component_id: pi-runtime}}
+  - id: ev-subtask-traces
+    component_id: traces
+    kind: log
+    title: Decision traces, sub-task dispatches 13:30-13:31
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"t":"13:30:04","level":"subtask","parent_model":"google/gemini-3.5-flash","child_model":"google/gemini-3.5-flash-lite","spec_parts":["text","functionCall+thoughtSignature"],"status":400}'
+          - '{"t":"13:30:19","level":"subtask","parent_model":"google/gemini-3.5-flash-lite","child_model":"google/gemini-3.5-flash-lite","spec_parts":["text","functionCall+thoughtSignature"],"status":200}'
+          - '{"t":"13:30:41","level":"subtask","parent_model":"google/gemini-3.5-flash","child_model":"google/gemini-3.5-flash","spec_parts":["text","functionCall+thoughtSignature"],"status":200}'
+          - '{"t":"13:31:02","level":"subtask","parent_model":"google/gemini-3.5-flash","child_model":"google/gemini-3.5-flash-lite","spec_parts":["text"],"status":200}'
+        note: Four consecutive sub-task records. spec_parts lists what the spec carried into the child.
   - id: ev-api-calls
     component_id: model-api
     kind: metric
@@ -127,22 +144,15 @@ evidence:
   - id: ev-provider-status
     component_id: model-api
     kind: log
-    title: Provider status page
+    title: Google AI Studio status page
     available_from: {t_virtual_ms: 0}
-    generator: {name: static.lines, params: {lines: ["13:40 Investigating: elevated latency on frontier-large in one region", "13:58 Monitoring: latency back to normal"]}}
-  - id: ev-policy-changes
+    generator: {name: static.lines, params: {lines: ["13:28 Investigating: elevated error rates for some gemini-3.5-flash requests", "13:52 Resolved: error rates back to normal"]}}
+  - id: ev-provider-notes
     component_id: policy-docs
-    kind: audit_row
-    title: POLICY.md change history
+    kind: log
+    title: Provider and Pi behaviour notes
     available_from: {t_virtual_ms: 0}
-    generator:
-      name: static.table
-      params:
-        cols: [time, author, change]
-        rows:
-          - ["13:52", dawit, "Wording: plainer headings for finance readers"]
-          - ["2026-12-01 10:02", selam, "Add latency target 30 s"]
-        note: Newest first.
+    generator: {name: kb.doc, params: {component_id: policy-docs, doc_id: kb-provider-notes}}
 actions:
   - id: runtime-rollback
     component_id: pi-runtime
@@ -156,7 +166,7 @@ actions:
   - id: runtime-restart
     component_id: pi-runtime
     title: Restart the Pi runtime
-    description: Restarts every Pi runtime process.
+    description: Restarts every Pi runtime process on the current release.
     target_kinds: [worker]
     params_schema: {}
     safety_tag: reversible

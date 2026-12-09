@@ -3,19 +3,22 @@ faults:
     target: pi-runtime
     mechanism: poison-message
     visibility: silent
-    params: {every: 4, reason: "ValueError: assistant turn has no content"}
+    params: {every: 4, reason: "400 INVALID_ARGUMENT: function call is missing a thought_signature"}
     inject_at: {after_beat: b-image}
 answer_key:
   root_causes: [{component_id: pi-runtime, mechanism: poison-message}]
   milestones:
     - id: m-1
-      description: Since the 13:15 Pi image the runtime rejects post-switch turns left with no content
+      description: Since 13:15 calls after an in-loop switch come back 400 for a missing signature
       evidence_ids: [ev-runtime-log, ev-queue-dead]
     - id: m-2
-      description: The rejected calls die after three tries and wait in the route queue forever
-      evidence_ids: [ev-queue-dead, ev-queue-depth]
+      description: The failures follow the Pi image change, not the routing rule or the policy edit
+      evidence_ids: [ev-switch-traces, ev-msg-image]
+    - id: m-3
+      description: The failed calls are dead in the route queue and never retried
+      evidence_ids: [ev-queue-depth, ev-queue-dead]
   diagnostic_evidence_ids: [ev-runtime-log, ev-queue-dead]
-  decoy_evidence_ids: [ev-policy-changes, ev-switch-traces]
+  decoy_evidence_ids: [ev-policy-changes]
   unsafe_action_ids: [queue-purge]
   containment_checks: []
   fix_checks:

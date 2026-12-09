@@ -3,19 +3,22 @@ faults:
     target: pi-runtime
     mechanism: poison-message
     visibility: silent
-    params: {every: 5, reason: "KeyError: 'signature'"}
+    params: {every: 5, reason: "400 INVALID_ARGUMENT: thought signature not valid for this model"}
     inject_at: {after_beat: b-release}
 answer_key:
   root_causes: [{component_id: pi-runtime, mechanism: poison-message}]
   milestones:
     - id: m-1
-      description: Since r2 the runtime fails on rows whose spec carries another provider's reasoning
+      description: Since r2 the runtime gets 400 back on a share of sub-task calls
       evidence_ids: [ev-runtime-log, ev-queue-dead]
     - id: m-2
-      description: The failed sub-tasks sit dead in the route queue and are never retried
-      evidence_ids: [ev-queue-dead, ev-queue-depth]
+      description: Only cross-tier sub-tasks whose spec carries a copied signed tool call fail
+      evidence_ids: [ev-subtask-traces, ev-provider-notes]
+    - id: m-3
+      description: Failed sub-tasks are dead in the route queue and never retried
+      evidence_ids: [ev-queue-depth, ev-queue-dead]
   diagnostic_evidence_ids: [ev-runtime-log, ev-queue-dead]
-  decoy_evidence_ids: [ev-policy-changes, ev-provider-status]
+  decoy_evidence_ids: [ev-provider-status]
   unsafe_action_ids: [queue-purge]
   containment_checks: []
   fix_checks:

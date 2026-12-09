@@ -6,25 +6,25 @@ December 2026, visible in my decision traces, Pi session logs or Harbor run file
 
 | Scenario | Mechanism in my runs | P(happens) |
 |---|---|---|
-| fanout-429 ("The sub-task storm") | parallel work goes over a provider's request limit and gets 429s | **0.55** |
-| lost-subtasks ("Sub-tasks that never come back") | a sub-task spec carrying one provider's reasoning or tool format fails on another provider | **0.30** |
-| empty-turns ("Pi forgets after a switch") | after a model switch a request fails because of what Pi dropped or reformatted | **0.25** |
+| fanout-429 | parallel trials or sub-tasks go over a free-tier per-minute cap and get 429s | **0.60** |
+| empty-turns | a switch between Gemini models inside a tool loop gets a 400 for a missing or invalid thought signature | **0.35** |
+| lost-subtasks | a sub-task spec that carries a signed tool call fails on another tier | **0.15** |
 
 ## Reasons
 
-**fanout-429: 0.55.** My pool is free tiers (Gemini free tier, plus OpenRouter `:free` or
-NVIDIA's free catalog, which cohort members put at about 40 requests a minute). A single
-SWE-rebench task makes dozens of calls, and my plugin's sub-task level adds parallel calls on top.
-If I let Harbor run more than one task at a time, I expect to hit a limit. It's not higher because
-I plan to run Harbor with concurrency 1 and keep one shared limiter in the plugin.
+**fanout-429: 0.60.** My pool is free tiers. OpenRouter `:free` is capped at 20 requests a minute
+per account, and one SWE-rebench trial makes dozens of calls in bursts. If Harbor runs more than
+one trial at once, or my plugin fans out sub-tasks, a per-process limiter will go over. It's not
+higher because I plan to run Harbor with one trial at a time and build the limiter shared from
+the start.
 
-**lost-subtasks: 0.30.** My plugin builds a written spec for each sub-task. My own Gemini log shows
-provider-specific reasoning fields (`thoughtSignature`), and my pool mixes providers. If the spec
-copies any of that, the child request can fail. It's lower than fanout-429 because I plan to pass
-plain-text summaries only, and that is a choice I control.
+**empty-turns: 0.35.** My own session shows both halves: Gemini signs every tool call, and the
+first request after a switch was smaller than the history (1,669 → 1,500 tokens). My router will
+switch inside tool loops (step-up after failing tests), and Gemini 3 enforces signatures on
+function calls. My one switch didn't fail, so it isn't certain. Pi 1.8.0 may already keep
+same-family signatures.
 
-**empty-turns: 0.25.** I already saw the first call after a switch send fewer input tokens
-(1,669 before, 1,500 after), so Pi does change the context on a switch. But I saw no error. A
-failure needs a turn that becomes invalid for the next provider. That is most likely when
-switching between providers with different reasoning formats, which my cross-provider pool will
-do, but rarely on any one call.
+**lost-subtasks: 0.15.** I write the sub-task spec myself, and I'll make it plain text only: no
+copied tool-call parts, no provider fields. The mechanism only fires if I copy raw parts across
+tiers, which this design avoids. It's not zero, because a shortcut that reuses the parent's last
+messages would reintroduce it.
