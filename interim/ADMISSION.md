@@ -1,26 +1,24 @@
 # Admission results
 
-World: `software/yohannamerawi-copperline-routing` 1.0.0, 7 components. Project checklist on
-8 December 2026: compiles ✓, target domain (software) ✓, observability ✓ (traces, dashboards,
-logs), enough components ✓ (7 of 6).
+World `software/yohannamerawi-copperline-routing` 1.1.0, 7 components (4 simulated units:
+route queue, Pi runtime with pi-route, model provider, decision traces; the published
+`software/usage-meter@1.0.0` cost dashboard; POLICY.md and runbook; #pi-routing). Project
+checklist on 8 December 2026, 18:47 PT: all six items green.
 
-Import & check on the project card (8 December 2026, 15:17 PT): the world and all three
-scenarios compile; each scenario's sealed half was sent.
-
-| Scenario | Id | Admission | Date | Notes |
+| Scenario | Id | Admission | Checked | Caused by |
 |---|---|---|---|---|
-| The bill that quadrupled | yohannamerawi-cold-prefix | _pending_ | | |
-| The cheap review | yohannamerawi-floor-goes-quiet | _pending_ | | |
-| Cheaper and worse | yohannamerawi-quiet-fallback | _pending_ | | |
+| Sub-tasks that never come back | yohannamerawi-lost-subtasks | **admitted** | 2026-12-08 PT | my plugin |
+| The sub-task storm | yohannamerawi-fanout-429 | **admitted** | 2026-12-08 PT | my plugin |
+| Pi forgets after a switch | yohannamerawi-empty-turns | **admitted** | 2026-12-08 PT | Pi |
 
-## Known simplifications
+Each admitted scenario passed all six checks: schema, Oracle 5×, no-op/no-drift, baselines,
+browser = headless, and no sealed leak.
 
-- Faults are planted on Sim Hours' published software components (`software/model-router`,
-  `software/llm-provider`, `software/task-runner`, `software/usage-meter`). A scenario cannot yet
-  call those components' own actions, so the solver's actions are recorded choices: the grader
-  scores which action is taken and penalises the unsafe one, but the action does not change the
-  simulation. For that reason the scenarios have no containment or fix checks (rubric weights
-  `contained: 0`, `fixed: 0`). A perfect solve scores on milestones (2 × 30) and root cause (40).
-- Engine advice, traces, the policy diff and the Pi image log are static evidence written by hand.
-  The routing dashboard, provider status, cost dashboard and Pi sessions dashboard are computed by
-  the simulation and change with the fault.
+## Drafts that did not pass, and what I learned
+
+| Draft | Result | Why |
+|---|---|---|
+| The cheap review, Cheaper and worse, The bill that quadrupled (world 1.0.0) | failed | Faults were planted on published composed components (`software/model-router`, `software/llm-provider`, `software/task-runner`). A scenario can't call their actions or check their state, so there were no fix checks (`no_symptom_checks`). Each also failed the sealed-leak check (`sealed_string_in_tool_result`). I rebuilt the routing path from simulated units whose faults, actions and checks the grader supports. |
+| The key that would not let go | failed | `symptom_not_observed` / `symptom_resolves_itself`: the planted key rotation never made the runtime's calls fail in the simulation, so there was nothing to find. Replaced by "Pi forgets after a switch". |
+
+These drafts stay unadmitted in Sim Hours and are not part of the submission.

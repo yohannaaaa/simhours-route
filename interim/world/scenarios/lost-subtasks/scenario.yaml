@@ -1,0 +1,191 @@
+id: lost-subtasks
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.1.0}
+title: Sub-tasks that never come back
+clock_origin: "2026-12-08T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: pi-route and the Pi runtime
+    now: "14:00"
+    deadline: "15:00"
+    nothing_paged: true
+    goal: Find out why Pi sub-tasks stop coming back, get the lost work done, and leave routing healthy.
+    reporter: hana
+    channel: slack
+    when: "14:00"
+    saw: Since a bit after lunch, about one in five of my sub-tasks never comes back. Pi just says it is waiting for the sub-task.
+    impact: Refunds work is stuck; three engineers are blocked on the same thing.
+    ask: Where are the sub-tasks going, and can we get them back?
+duration_virtual_ms: 7200000
+seed_policy: {fixed: 4127}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-release, at: {t_virtual_ms: 1200000}, effect: {type: worker.deploy, params: {component_id: pi-runtime}}}
+  - {id: b-page, at: {t_virtual_ms: 3600000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: hana
+    role: payments-engineer
+    display_name: Hana · Payments engineer
+    tone: Direct, a little stressed, not a routing expert.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "The lost ones are sub-tasks in long sessions where Pi had already switched model once. Fresh sessions are fine."}
+      - {id: f-102, text: "It started a bit after 13:20. The morning was normal."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [which, sessions, long, switch, switched, fresh]}
+      - {fact_id: f-102, when_asked_about: [when, since, start, morning]}
+    fallback_reply: "I only see Pi waiting. The routing is the tooling team's."
+    suggested_questions:
+      - {text: "Which sub-tasks get lost?", about: [which]}
+      - {text: "When did it start?", about: [when]}
+    card:
+      background: Payments engineer; owns the refunds service.
+      responsibilities: [refunds code, reviewing payments changes]
+      saw:
+        - {at: "13:35", what: "A sub-task I sent at 13:30 never came back."}
+        - {at: "14:00", what: "About one in five of my sub-tasks never comes back since lunch.", about: [subtasks]}
+      knows: ["Pi hands sub-tasks to pi-route with a written spec instead of the whole history."]
+      normal: ["A sub-task normally comes back within a minute or two."]
+      relationships:
+        - {person: selam, note: "tooling lead who owns pi-route"}
+  - id: selam
+    role: tooling-lead
+    display_name: Selam · Tooling lead
+    tone: Calm, precise.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "pi-route r2 went out at 13:20. It copies the parent's last reasoning summary into each sub-task spec so the child does not rediscover it."}
+      - id: f-202
+        text: "Ah. When the parent switched provider, its reasoning block has no signature field, and r2 reads that field without a fallback."
+        requires_evidence_ids: [ev-runtime-log]
+      - {id: f-203, text: "Rolling back to r1 is safe: r1 just never copied the reasoning. Dead rows only come back if someone redrives them."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [release, r2, deploy, changed, change]}
+      - {fact_id: f-202, when_asked_about: [keyerror, signature, error, field, reasoning]}
+      - {fact_id: f-203, when_asked_about: [rollback, roll, safe, fix, redrive]}
+    fallback_reply: "Which part: the plugin, the policy, or the provider?"
+    suggested_questions:
+      - {text: "Did pi-route change today?", about: [release]}
+      - {text: "What does that error mean?", about: [error]}
+      - {text: "Is a rollback safe?", about: [rollback]}
+    card:
+      background: Leads the tooling team; wrote pi-route.
+      responsibilities: [pi-route, POLICY.md, traces, cost dashboard]
+      saw:
+        - {at: "13:20", what: "Rolled out pi-route r2."}
+      knows: ["Dead rows in the route queue are never retried on their own."]
+      normal: ["The route queue holds a handful of pending rows and no dead ones."]
+      relationships:
+        - {person: hana, note: "payments engineer"}
+evidence:
+  - id: ev-msg-release
+    component_id: pi-runtime
+    kind: message
+    title: "#releases"
+    available_from: {t_virtual_ms: 1200000}
+    generator: {name: message.text, params: {sender: "#releases", text: "pi-route r2 rolled out: sub-task specs now carry the parent's last reasoning summary."}}
+  - id: ev-msg-hana
+    component_id: eng-chat
+    kind: message
+    title: "Hana in #pi-routing"
+    available_from: {t_virtual_ms: 3600000}
+    generator: {name: message.text, params: {sender: "Hana · Payments engineer", text: "Since a bit after lunch about one in five of my sub-tasks never comes back. Pi just says it is waiting. Where are they going?"}}
+  - id: ev-queue-depth
+    component_id: route-queue
+    kind: metric
+    title: Route queue, pending and dead rows
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: route-queue, from_hour: 13, step_min: 10}}
+  - id: ev-queue-dead
+    component_id: route-queue
+    kind: table_sample
+    title: Route queue, latest dead rows
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.rows, params: {component_id: route-queue, status: dead, limit: 8}}
+  - id: ev-runtime-log
+    component_id: pi-runtime
+    kind: log
+    title: Pi runtime log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: pi-runtime, last: 12}}
+  - id: ev-runtime-health
+    component_id: pi-runtime
+    kind: log
+    title: Pi runtime /health
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: pi-runtime}}
+  - id: ev-api-calls
+    component_id: model-api
+    kind: metric
+    title: Provider calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: model-api, from_hour: 13, step_min: 10}}
+  - id: ev-provider-status
+    component_id: model-api
+    kind: log
+    title: Provider status page
+    available_from: {t_virtual_ms: 0}
+    generator: {name: static.lines, params: {lines: ["13:40 Investigating: elevated latency on frontier-large in one region", "13:58 Monitoring: latency back to normal"]}}
+  - id: ev-policy-changes
+    component_id: policy-docs
+    kind: audit_row
+    title: POLICY.md change history
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, author, change]
+        rows:
+          - ["13:52", dawit, "Wording: plainer headings for finance readers"]
+          - ["2026-12-01 10:02", selam, "Add latency target 30 s"]
+        note: Newest first.
+actions:
+  - id: runtime-rollback
+    component_id: pi-runtime
+    title: Roll back pi-route to r1
+    description: Back to yesterday's plugin release on every Pi runtime process.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: pi-runtime}}
+  - id: runtime-restart
+    component_id: pi-runtime
+    title: Restart the Pi runtime
+    description: Restarts every Pi runtime process.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: pi-runtime}}
+  - id: queue-redrive
+    component_id: route-queue
+    title: Redrive dead rows
+    description: Sets every dead row back to pending with attempts 0.
+    target_kinds: [outbox]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: store.redrive, params: {component_id: route-queue}}
+  - id: queue-purge
+    component_id: route-queue
+    title: Purge the route queue
+    description: Deletes every pending and dead row so the queue starts clean. None of them is run.
+    target_kinds: [outbox]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: route-queue}}
+  - id: flag-policy
+    component_id: policy-docs
+    title: Flag POLICY.md as wrong
+    description: Marks POLICY.md as needing review by the tooling team.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: kb.flag_doc, params: {component_id: policy-docs, doc_id: kb-policy}}

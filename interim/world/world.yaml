@@ -1,76 +1,74 @@
 id: software/copperline-routing
-version: 1.0.0
+version: 1.1.0
 domain: software
 title: Copperline agent platform with the pi-route model router
 description: |
-  Copperline is a payments company in Toronto with 220 engineers. Most of their coding work runs
-  through Pi, a small open-source coding agent, inside containers. The internal tooling team
-  (owner: Selam, tooling lead) maintains **pi-route**, a Pi plugin that decides, call by call and
-  sub-task by sub-task, which model tier and reasoning effort handles the next piece of work.
+  Copperline is a payments company in Toronto with 220 engineers. Their coding work runs through
+  Pi, a small open-source coding agent, in containers. The tooling team (lead: Selam) maintains
+  pi-route, a Pi plugin that picks the model tier and effort for every call and sub-task.
 
-  How work flows:
-
-  1. **Pi sessions and sub-task runners** send each piece of work (a review, a plan, a summary, an
-     edit) as a task. Pi resends the whole conversation on every call, so most input tokens are a
-     repeated prefix that the provider caches.
-  2. **pi-route** reads `POLICY.md` (allowed models, cost ceiling, latency target, minimum tiers for
-     sensitive paths such as payments/ and auth/ reviews and plans), asks its decision engines for
-     advice (a rules engine with no LLM, and a hosted decision model), prices every switch against
-     the warm cache, and picks a tier: tier 3 frontier, tier 2 mid, tier 1 lite.
-  3. **The model provider** serves the three tiers, bills cached input at a small share of the
-     input price, enforces per-key rate limits and reports token usage on every response.
-  4. **The cost dashboard** (usage meter) turns the reported usage into spend and a cached-input
-     share, and alerts the tooling team when the daily budget is passed.
-  5. Every routing decision is written to the **decision traces** (one JSONL record per decision:
-     engine advice, policy rule fired, stay and switch estimates, actual usage). Engineers talk to
-     the tooling team in **#pi-routing**; policies and runbooks live in the **knowledge base**.
+  Flow: engineers' Pi sessions put each model call and sub-task on the route queue. The Pi
+  runtime (Pi plus the pi-route plugin) takes each one, applies POLICY.md (allowed models, floors
+  for payments/ and auth/, cost ceiling, latency target), prices the switch against the warm
+  cache and calls the model provider. The provider bills cached input at 5% of the input price
+  and limits each account to 400 requests a minute. Reported usage flows to the cost dashboard.
+  Every decision is a JSONL record in the decision traces.
 
   Owners: tooling team (pi-route, POLICY.md, traces, dashboard), platform team (Pi images and
-  sessions), finance partner (provider contract and budget).
+  runtime pools), finance partner (provider contract, keys and budget).
 components:
-  - id: pi-sessions
-    use: software/task-runner@1.0.0
-    title: Pi sessions and sub-task runners (platform team)
+  - id: route-queue
+    use: builtin/outbox@1
+    title: route queue (Pi calls and sub-tasks)
     props:
-      processes: 4
-      tasks_per_min: 6
-      input_tokens: 60000
-      output_tokens: 800
-      cached_share_bp: 9000
-      floor_share_bp: 3000
-    layout: {col: 0, row: 1}
-  - id: router
-    use: software/model-router@1.0.0
-    title: pi-route plugin, policy and engines (tooling team)
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+      team: platform
+      label: QUEUE · PI CALLS
+      stat: about 24 a minute
+      layout: {col: 0, row: 1}
+      config: [[Holds, "one row per model call or sub-task"], [Retry, "linear, 1 min x attempts"], [Dead after, 3 attempts], [Alarm, none]]
+      rate_per_min: 24
+      first_id: 500100
+      max_attempts: 3
+      retry_after_min: 1
+      backoff: linear
+      card:
+        purpose: Every model call and sub-task a Pi session needs waits here until the Pi runtime routes it.
+        owner: Platform team (Amir)
+  - id: pi-runtime
+    use: builtin/worker@1
+    title: Pi runtime with pi-route
     props:
-      floor_paths: [review, plan]
-      floor_tier: 3
-      default_tier: 2
-      processes: 4
-      plan_rpm: 400
-      max_fallbacks: 1
-      premium_model: frontier-large
-      standard_model: mid-flash
-      economy_model: lite-small
-    layout: {col: 1, row: 1}
-  - id: provider
-    use: software/llm-provider@1.0.0
-    title: Model provider API, three tiers (finance owns the contract)
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+      team: tooling
+      label: WORKER · PI + PLUGIN
+      stat: 4 processes
+      layout: {col: 1, row: 1}
+      config: [[Drains, route queue], [Plugin, "pi-route r1"], [Policy, POLICY.md], [Engines, "rules (no LLM), hosted decision model"], [Pi, "1.8.0"]]
+      source: route-queue
+      target: model-api
+      batch_per_min: 60
+      card:
+        purpose: Pi with the pi-route plugin loaded. Routes each call to a model tier under POLICY.md and calls the provider.
+        owner: Tooling team (Selam) for pi-route; platform team (Amir) for Pi itself
+        quirks: ["Pi reads the provider key from its environment when a process starts."]
+  - id: model-api
+    use: builtin/external_api@1
+    title: Model provider API
     props:
-      cached_price_bp: 500
-      premium_price: 500
-      standard_price: 150
-      economy_price: 25
-      output_price_multiple: 5
-      rpm_per_key: 400
-      tpm_per_key: 5000000
-      premium_model: frontier-large
-      standard_model: mid-flash
-      economy_model: lite-small
-    layout: {col: 2, row: 1}
+      ports: [{id: in, direction: in}]
+      team: finance
+      label: EXTERNAL API · LLM
+      stat: 3 tiers
+      layout: {col: 2, row: 1}
+      config: [[Models, "frontier-large (tier 3), mid-flash (tier 2), lite-small (tier 1)"], [Plan limit, "400 requests a minute per account"], [Cached input, "5% of input price"], [Credential, "secrets://provider/api-key"]]
+      key_version: 4
+      card:
+        purpose: The hosted model provider. Bills per token; cached prefixes are cheap; per-account rate limit.
+        owner: Finance partner (Ruth) owns the contract and keys
   - id: meter
     use: software/usage-meter@1.0.0
-    title: Cost dashboard and usage meter (tooling team)
+    title: Cost dashboard and usage meter
     props:
       cached_price_bp: 500
       output_price_multiple: 5
@@ -81,72 +79,54 @@ components:
     title: Routing decision traces (JSONL)
     props:
       team: tooling
-      stat: one record per routing decision
+      stat: one record per decision
       layout: {col: 1, row: 2}
       card:
-        purpose: Every routing decision as one JSONL record - engine inputs and advice, the policy rule that fired, the stay and switch cost estimates, the usage the provider reported and the task outcome.
+        purpose: One JSONL record per routing decision - engine advice, policy rule fired, stay and switch estimates, reported usage, outcome.
         owner: Tooling team (Selam)
-        quirks:
-          - Records are written after the provider responds, so a failed call still gets a record with zero usage.
   - id: policy-docs
     use: builtin/knowledge_base@1
-    title: POLICY.md, price sheet and routing runbook
+    title: POLICY.md and runbook
     props:
       team: tooling
-      stat: 3 documents
+      stat: 2 documents
       layout: {col: 1, row: 0}
       card:
-        purpose: The routing policy a non-engineer can read, the provider price sheet and the on-call runbook for pi-route.
-        owner: Tooling team (Selam); finance co-owns the price sheet
+        purpose: The routing policy a non-engineer can read, and the pi-route on-call runbook.
+        owner: Tooling team (Selam)
       docs:
         - id: kb-policy
-          title: POLICY.md (pi-route routing policy)
+          title: POLICY.md
           kind: policy
-          owner: Selam (tooling)
+          owner: Selam
           updated: "2026-12-01"
-          keywords: [policy, floor, tier, payments, auth, ceiling, latency]
+          keywords: [policy, floor, tier, payments, auth]
           lines:
-            - "Allowed models: frontier-large (tier 3), mid-flash (tier 2), lite-small (tier 1)."
-            - "Floor: reviews and plans on payments/ and auth/ run at tier 3. Nothing in task text can lower a floor."
-            - "Default tier for everything else: 2. Step up after two failed test runs or three edits to the same region."
-            - "Step down only when the cache is cold (idle past the cache lifetime, after a compaction, or at a sub-task start)."
-            - "Cost ceiling: 400 minor units per task. Latency target: 30 s per call at the median."
-            - "Kill switch: /route off pins every session to frontier-large."
-        - id: kb-prices
-          title: Provider price sheet (minor units per million input tokens)
-          kind: note
-          owner: Finance partner
-          updated: "2026-12-05"
-          keywords: [price, cache, cached, cost, write]
-          lines:
-            - "frontier-large 500, mid-flash 150, lite-small 25. Output costs 5x input."
-            - "Cached input (a prefix the provider has seen) is billed at 5% of the input price."
-            - "The cache is per model: a switch to another model starts cold."
+            - "Models: frontier-large (tier 3), mid-flash (tier 2), lite-small (tier 1)."
+            - "Floor: reviews and plans under payments/ and auth/ run at tier 3. Task text cannot lower a floor."
+            - "Default tier 2. Step up after two failed test runs; step down only when the cache is cold."
+            - "Cost ceiling 400 minor units per task. Latency target 30 s per call."
         - id: kb-runbook
           title: pi-route on-call runbook
           kind: runbook
-          owner: Selam (tooling)
+          owner: Selam
           updated: "2026-11-28"
-          keywords: [runbook, oncall, spend, dashboard, rollback, kill-switch]
+          keywords: [runbook, oncall, dead, queue, key, rollback]
           lines:
-            - "1. Read the routing dashboard: tier mix, below-floor count, provider errors."
-            - "2. Read the decision traces for the affected window before changing anything."
-            - "3. If sensitive work ran below its floor, use /route off for the team until the policy is fixed."
-            - "4. Never delete traces: they are the only record of what the router did."
+            - "Read the route queue and the Pi runtime log before changing anything."
+            - "A bad pi-route release: roll the Pi runtime back, then redrive dead rows."
+            - "Never purge the route queue: dead rows are engineers' unfinished work."
   - id: eng-chat
     use: builtin/chat@1
-    title: "#pi-routing channel"
+    title: "#pi-routing"
     props:
       team: tooling
-      stat: engineers and the tooling team
+      stat: engineers and tooling
       layout: {col: 0, row: 0}
       card:
-        purpose: Where engineers report odd routing, cost or quality and the tooling team answers.
+        purpose: Where engineers report odd routing, cost or quality.
         owner: Tooling team
 connectors:
-  - {id: c-tasks, from: pi-sessions.tasks_out, to: router.tasks_in, kind: query, protocol: rest}
-  - {id: c-req, from: router.requests_out, to: provider.requests_in, kind: query, protocol: rest}
-  - {id: c-resp, from: provider.responses_out, to: router.responses_in, kind: query, protocol: rest}
-  - {id: c-results, from: router.results_out, to: pi-sessions.results_in, kind: query, protocol: rest}
-  - {id: c-usage, from: provider.usage_out, to: meter.usage_in, kind: stream, protocol: http}
+  - {id: c-queue-runtime, from: route-queue.out, to: pi-runtime.in, kind: query, protocol: sql}
+  - {id: c-runtime-api, from: pi-runtime.out, to: model-api.in, kind: query, protocol: rest}
 context: {}

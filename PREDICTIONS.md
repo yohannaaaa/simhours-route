@@ -2,33 +2,29 @@
 
 Scored at the final against FAILURES.md with a Brier score (Brier 1950). "Happens" means the
 mechanism shows up at least once in my tuning or held-out runs (A, B or Best) between 9 and 12
-December 2026, visible in my decision traces or Pi session logs.
+December 2026, visible in my decision traces, Pi session logs or Harbor run files.
 
-| Scenario | Mechanism | P(happens) |
+| Scenario | Mechanism in my runs | P(happens) |
 |---|---|---|
-| quiet-fallback ("Cheaper and worse") | a model in my pool is refused by the provider and the router falls back | **0.60** |
-| cold-prefix ("The bill that quadrupled") | the start of the prompt changes between calls, so cached input stays near zero | **0.45** |
-| floor-goes-quiet ("The cheap review") | the policy floor cannot be read and sensitive work routes at the default tier | **0.15** |
+| fanout-429 ("The sub-task storm") | parallel work goes over a provider's request limit and gets 429s | **0.55** |
+| lost-subtasks ("Sub-tasks that never come back") | a sub-task spec carrying one provider's reasoning or tool format fails on another provider | **0.30** |
+| empty-turns ("Pi forgets after a switch") | after a model switch a request fails because of what Pi dropped or reformatted | **0.25** |
 
 ## Reasons
 
-**quiet-fallback: 0.60.** I already saw this once. On 8 December my first Pi call on the
-free Gemini key failed with a 404, because `gemini-2.5-flash-lite` is "no longer available to new
-users" (interim/evidence/, line 7 of the session log). My pool is built on free tiers (Gemini
-plus an OpenRouter or NVIDIA model). Free model lists change often and have tight per-minute
-limits, so I expect at least one refused model or one fallback this week. It is not higher because
-I now pin model ids I have tested, and my plugin will log every fallback in the trace.
+**fanout-429: 0.55.** My pool is free tiers (Gemini free tier, plus OpenRouter `:free` or
+NVIDIA's free catalog, which cohort members put at about 40 requests a minute). A single
+SWE-rebench task makes dozens of calls, and my plugin's sub-task level adds parallel calls on top.
+If I let Harbor run more than one task at a time, I expect to hit a limit. It's not higher because
+I plan to run Harbor with concurrency 1 and keep one shared limiter in the plugin.
 
-**cold-prefix: 0.45.** In my own 8 December session, cached input was 0 on all six successful
-calls (`cacheRead: 0`). The prompts were only 1,261 to 1,693 tokens, so I can't yet tell whether
-caching is off on the free tier or whether the prompts were simply too short. My plugin uses
-`before_provider_request` only for sub-task specs. But any extension or plugin code that writes
-something per call near the front of the request (a timestamp, a session id, a routing banner)
-would cause exactly this. Roughly even odds, because I don't yet know what my provider reports for
-long sessions.
+**lost-subtasks: 0.30.** My plugin builds a written spec for each sub-task. My own Gemini log shows
+provider-specific reasoning fields (`thoughtSignature`), and my pool mixes providers. If the spec
+copies any of that, the child request can fail. It's lower than fanout-429 because I plan to pass
+plain-text summaries only, and that is a choice I control.
 
-**floor-goes-quiet: 0.15.** I write POLICY.md and the plugin myself, so a key rename is less
-likely than at Copperline, where someone else edits the file. My plugin will fail closed: a
-missing or unreadable floor pins sensitive paths (payments/, auth/) to the strongest model and
-writes a trace record. The remaining risk is that the fail-closed path has a bug, or that a test
-fixture uses a different key name. Low but not zero.
+**empty-turns: 0.25.** I already saw the first call after a switch send fewer input tokens
+(1,669 before, 1,500 after), so Pi does change the context on a switch. But I saw no error. A
+failure needs a turn that becomes invalid for the next provider. That is most likely when
+switching between providers with different reasoning formats, which my cross-provider pool will
+do, but rarely on any one call.

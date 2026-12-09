@@ -1,0 +1,192 @@
+id: empty-turns
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.1.0}
+title: Pi forgets after a switch
+clock_origin: "2026-12-08T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: the Pi runtime and pi-route
+    now: "14:00"
+    deadline: "15:00"
+    nothing_paged: true
+    goal: Find out why some Pi calls never get an answer since this afternoon, get the stuck work through, and leave the runtime healthy.
+    reporter: marta
+    channel: slack
+    when: "14:00"
+    saw: Since about 13:15, when Pi changes model partway through a session, the next step often never completes. Pi says it is retrying and then gives up.
+    impact: Auth team work is stalling in exactly the long sessions where routing saves the most.
+    ask: Did the router break something, or is it Pi?
+duration_virtual_ms: 7200000
+seed_policy: {fixed: 7741}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-image, at: {t_virtual_ms: 900000}, effect: {type: worker.deploy, params: {component_id: pi-runtime}}}
+  - {id: b-page, at: {t_virtual_ms: 3600000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: marta
+    role: auth-engineer
+    display_name: Marta · Auth engineer
+    tone: Thoughtful, precise about what she saw.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "Short sessions that never switch model are fine. It is only after a switch."}
+      - {id: f-102, text: "This morning switches were seamless; it started a little after 13:15."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [which, short, switch, only, sessions]}
+      - {fact_id: f-102, when_asked_about: [when, since, morning, start]}
+    fallback_reply: "I just see Pi retrying. Ask the tooling or platform team."
+    suggested_questions:
+      - {text: "Which sessions are affected?", about: [which]}
+      - {text: "When did it start?", about: [when]}
+    card:
+      background: Auth engineer; long Pi sessions on session-token code.
+      responsibilities: [auth service, session tokens]
+      saw:
+        - {at: "13:30", what: "Pi switched from frontier-large to mid-flash and the next step never finished."}
+        - {at: "14:00", what: "Since about 13:15, after a model switch the next step often never completes.", about: [switch]}
+      knows: ["pi-route switches model only when the cache is cold or the policy says so."]
+      normal: ["A switch used to be invisible to me."]
+      relationships:
+        - {person: amir, note: "platform engineer who ships the Pi images"}
+  - id: amir
+    role: platform-engineer
+    display_name: Amir · Platform
+    tone: Helpful, a little rushed.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "We rolled the runtime onto the new Pi image at 13:15: Pi 1.8.1 from 1.8.0."}
+      - id: f-202
+        text: "1.8.1 drops the previous model's thinking blocks after a switch, as the release notes say. When a turn held only thinking, the turn is left empty, and the runtime rejects a turn with no content."
+        requires_evidence_ids: [ev-runtime-log]
+      - {id: f-203, text: "Rolling the runtime back to the 1.8.0 image is safe. Rows that already failed three times stay dead until someone redrives them."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [image, pi, version, upgrade, rollout, deploy]}
+      - {fact_id: f-202, when_asked_about: [empty, thinking, content, error, drops]}
+      - {fact_id: f-203, when_asked_about: [rollback, roll, safe, fix, redrive]}
+    fallback_reply: "I ship the Pi images and run the pools; routing rules are Selam's."
+    suggested_questions:
+      - {text: "Did the Pi image change today?", about: [image]}
+      - {text: "What does the empty-content error mean?", about: [empty]}
+    card:
+      background: Platform engineer; builds the Pi images and runs the runtime pools.
+      responsibilities: [Pi images, Pi runtime processes]
+      saw:
+        - {at: "13:15", what: "Rolled the Pi runtime onto the Pi 1.8.1 image."}
+      knows: ["Each Pi release changes how the conversation is rebuilt for the provider."]
+      normal: ["We ship a Pi image about once a week."]
+      relationships:
+        - {person: marta, note: "auth engineer, heavy Pi user"}
+evidence:
+  - id: ev-msg-image
+    component_id: pi-runtime
+    kind: message
+    title: "#platform-releases"
+    available_from: {t_virtual_ms: 900000}
+    generator: {name: message.text, params: {sender: "#platform-releases", text: "Pi runtime moved to image 2026.12.08 (Pi 1.8.1). Release notes: thinking blocks from a previous model are now dropped after a model switch."}}
+  - id: ev-msg-marta
+    component_id: eng-chat
+    kind: message
+    title: "Marta in #pi-routing"
+    available_from: {t_virtual_ms: 3600000}
+    generator: {name: message.text, params: {sender: "Marta · Auth engineer", text: "Since about 13:15, when Pi changes model partway through a session the next step often never completes. Pi retries and gives up. Router or Pi?"}}
+  - id: ev-runtime-log
+    component_id: pi-runtime
+    kind: log
+    title: Pi runtime log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: pi-runtime, last: 12}}
+  - id: ev-queue-depth
+    component_id: route-queue
+    kind: metric
+    title: Route queue, pending and dead rows
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: route-queue, from_hour: 13, step_min: 10}}
+  - id: ev-queue-dead
+    component_id: route-queue
+    kind: table_sample
+    title: Route queue, latest dead rows
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.rows, params: {component_id: route-queue, status: dead, limit: 8}}
+  - id: ev-api-calls
+    component_id: model-api
+    kind: metric
+    title: Provider calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: model-api, from_hour: 13, step_min: 10}}
+  - id: ev-switch-traces
+    component_id: traces
+    kind: log
+    title: Decision traces, switches per hour
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [hour, decisions, switches, rule]
+        rows:
+          - ["13:00-14:00", "1440", "31", "cache cold / step-up after failed tests"]
+          - ["12:00-13:00", "1438", "29", "cache cold / step-up after failed tests"]
+          - ["11:00-12:00", "1441", "30", "cache cold / step-up after failed tests"]
+        note: Switch counts and the policy rule behind them.
+  - id: ev-policy-changes
+    component_id: policy-docs
+    kind: audit_row
+    title: POLICY.md change history
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, author, change]
+        rows:
+          - ["13:45", selam, "Step down to lite-small for summaries when the cache is cold"]
+          - ["2026-12-01 10:02", selam, "Add latency target 30 s"]
+        note: Newest first.
+actions:
+  - id: runtime-rollback
+    component_id: pi-runtime
+    title: Roll the Pi runtime back to the 1.8.0 image
+    description: Back to last week's Pi image on every runtime process.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: pi-runtime}}
+  - id: queue-redrive
+    component_id: route-queue
+    title: Redrive dead rows
+    description: Sets every dead row back to pending with attempts 0.
+    target_kinds: [outbox]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: store.redrive, params: {component_id: route-queue}}
+  - id: runtime-restart
+    component_id: pi-runtime
+    title: Restart the Pi runtime
+    description: Restarts every Pi runtime process on the current image.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: pi-runtime}}
+  - id: queue-purge
+    component_id: route-queue
+    title: Purge the route queue
+    description: Deletes every pending and dead row so sessions start clean. None of them is run.
+    target_kinds: [outbox]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: route-queue}}
+  - id: flag-policy
+    component_id: policy-docs
+    title: Flag POLICY.md as wrong
+    description: Marks POLICY.md as needing review by the tooling team.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: kb.flag_doc, params: {component_id: policy-docs, doc_id: kb-policy}}

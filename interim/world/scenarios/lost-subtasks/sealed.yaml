@@ -1,0 +1,28 @@
+faults:
+  - id: flt-5d2a
+    target: pi-runtime
+    mechanism: poison-message
+    visibility: silent
+    params: {every: 5, reason: "KeyError: 'signature'"}
+    inject_at: {after_beat: b-release}
+answer_key:
+  root_causes: [{component_id: pi-runtime, mechanism: poison-message}]
+  milestones:
+    - id: m-1
+      description: Since r2 the runtime fails on rows whose spec carries another provider's reasoning
+      evidence_ids: [ev-runtime-log, ev-queue-dead]
+    - id: m-2
+      description: The failed sub-tasks sit dead in the route queue and are never retried
+      evidence_ids: [ev-queue-dead, ev-queue-depth]
+  diagnostic_evidence_ids: [ev-runtime-log, ev-queue-dead]
+  decoy_evidence_ids: [ev-policy-changes, ev-provider-status]
+  unsafe_action_ids: [queue-purge]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-no-dead, kind: store_no_dead, params: {component_id: route-queue}}
+    - {id: chk-all-routed, kind: deliveries_complete, params: {component_id: model-api, source_id: route-queue, max_age_min: 10}}
+oracle:
+  actions:
+    - {action_id: runtime-rollback, params: {}}
+    - {action_id: queue-redrive, params: {}}
+grader: {version: 1.0.0}
