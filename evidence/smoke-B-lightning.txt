@@ -1,0 +1,16 @@
+Smoke test, model B: nvidia/nemotron-3.5-lightning:free via OpenRouter
+Pi v1.9.1 in Docker (node:22). Date: 2026-12-11.
+
+ create hello.py that prints hello, then run it
+ write hello.py
+ print("hello")
+ $ python hello.py
+ /bin/bash: line 1: python: command not found
+ Command exited with code 127
+ $ python3 hello.py
+ hello
+ Created hello.py that prints "hello" and ran it successfully.
+
+/work
+↑7.2k ↓180 0.2%/1.0M (auto)   (openrouter) nvidia/nemotron-3.5-lightning:free • medium
+Result: tool calls worked, model recovered from an error, usage reported.
