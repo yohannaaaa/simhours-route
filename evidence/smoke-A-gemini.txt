@@ -1,0 +1,13 @@
+Smoke test, model A: gemini-3.8-flash via Google Gemini API (free tier)
+Pi v1.9.1 in Docker (node:22). Date: 2026-12-11.
+
+ create hello2.py that prints hello, then run it
+ write hello2.py
+ print("hello")
+ $ python3 hello2.py (timeout 10s)
+ hello
+ Created hello2.py and executed it.
+
+/work
+↑4.2k ↓153 $0.004 (Pi reference estimate; actual spend $0, free tier)   (google) gemini-3.8-flash • medium
+Result: tool calls worked, usage reported.
