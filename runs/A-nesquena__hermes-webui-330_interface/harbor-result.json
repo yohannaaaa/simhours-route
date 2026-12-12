@@ -1,0 +1,146 @@
+{
+    "schema_version": 1,
+    "id": "552ab59a-1855-49a9-9dd2-4cbedd96fb7c",
+    "task_name": "swe-rebench/nesquena__hermes-webui-330_interface",
+    "trial_name": "nesquena__hermes-webui-330_inter__HPqxZR5",
+    "trial_uri": "file:///Users/nahu/simhours-route/jobs/2026-12-12__03-05-14/nesquena__hermes-webui-330_inter__HPqxZR5",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "nesquena__hermes-webui-330_interface",
+        "ref": "latest"
+    },
+    "source": null,
+    "task_checksum": "dcfc40e1088b04ac60781a040226322d983ce08a1877172c9a1f602b512998c5",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/nesquena__hermes-webui-330_interface",
+            "ref": "latest",
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "nesquena__hermes-webui-330_inter__HPqxZR5",
+        "trials_dir": "jobs/2026-12-12__03-05-14",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": 3.0,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "harbor_route.agent:RoutedPi",
+            "import_path": null,
+            "model_name": "google/gemini-3.5-flash-lite",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "route_mode": "pin-a",
+                "max_turns": 40,
+                "reasoning_effort": "medium",
+                "version": "1.9.1"
+            },
+            "env": {
+                "GEMINI_API_KEY": "${GEMINI_API_KEY}",
+                "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "779a47fc-b359-4422-b201-9dc375069d41",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "pi",
+        "version": "1.9.1",
+        "model_info": {
+            "name": "google/gemini-3.5-flash-lite",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 1565783,
+        "n_cache_tokens": 1399261,
+        "n_output_tokens": 10903,
+        "cost_usd": 0.11919192999999999,
+        "model_usage": {
+            "google/gemini-3.5-flash-lite": {
+                "n_input_tokens": 1565783,
+                "n_cache_tokens": 1399261,
+                "n_output_tokens": 10903,
+                "cost_usd": 0.11919192999999997
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-12T11:05:25.741097Z",
+    "finished_at": "2026-12-12T11:35:51.162205Z",
+    "environment_setup": {
+        "started_at": "2026-12-12T11:05:25.789091Z",
+        "finished_at": "2026-12-12T11:05:59.599590Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-12T11:05:59.599658Z",
+        "finished_at": "2026-12-12T11:15:58.975772Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-12T11:15:58.977856Z",
+        "finished_at": "2026-12-12T11:35:45.579658Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-12T11:35:45.872034Z",
+        "finished_at": "2026-12-12T11:35:47.727140Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

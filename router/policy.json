@@ -1,4 +1,5 @@
 {
+  "version": "1.0.0",
   "mode": "route",
   "models": {
     "A": { "provider": "google", "id": "gemini-3.5-flash-lite", "label": "Gemini 3.5 Flash-Lite (Google, direct)" },

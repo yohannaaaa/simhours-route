@@ -15,8 +15,32 @@ cheap one (B) and logs every decision, plus the Harbor wrapper that runs it on S
 | `RESULTS.md` | A vs B vs Best on the five held-out tasks |
 | `KNOWN_GAPS.md` | What this does not show |
 | `HELDOUT.md` | The five held-out task IDs, as posted |
-| `evidence/` | Smoke tests, Pi session logs, route traces and receipts per run |
+| `runs/` | Harbor output per config and task: test result, Pi session with reported usage, receipt |
+| `traces/` | One JSONL decision record stream per Best run |
+| `FAILURES.md`, `CLAIMS.md`, `MEMO.md` | Plugin failures vs predictions (Brier), claims with evidence, one-page memo |
+| `evidence/` | Smoke tests and the full per-run evidence copied by `scripts/results.py` |
 | `interim/`, `PREDICTIONS.md`, `README-interim.md` | The Wednesday interim (Sim Hours world) |
+
+## Versions and install
+
+- **Pi** `@earendil-works/pi-coding-agent` **1.9.1** (pinned with `--ak version=1.9.1`)
+- **Harbor** **0.28.0**; agent adapter: Harbor's built-in `pi` agent, subclassed as
+  `harbor_route.agent:RoutedPi` (uploads the plugin, its policy and Pi retry settings)
+
+Install the plugin into the pinned Pi (inside a container, never where your keys live):
+```bash
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.9.1 && mkdir -p ~/.pi/agent/extensions && cp router/index.ts router/policy.json ~/.pi/agent/extensions/
+```
+Run a configuration through Harbor on a list of task ids:
+```bash
+scripts/run.sh best copier-org__copier-2646 olofk__fusesoc-776_interface   # or A, B; no ids = all of HELDOUT.md
+```
+
+## Credit
+
+Written by me with an AI assistant (Claude). Nothing forked. The idea of a virtual-model
+router comes from Pi's `jev-router.ts` extension example and pi-jev-router (MIT), which I read
+but did not copy. The Harbor adapter subclasses Harbor's own `Pi` agent (`harbor/agents/installed/pi.py`).
 
 ## Configurations
 

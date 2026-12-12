@@ -1,6 +1,10 @@
 # POLICY: which model answers, and why
 
-The machine-readable version is `router/policy.json`; this file explains it.
+The machine-readable version is `router/policy.json` (**policy version 1.0.0**); this file explains it.
+
+**Not in this version:** a cost ceiling per task, a latency target, and minimum tiers for
+sensitive paths (payments/, auth/). The code enforces none of them, so they are listed as
+gaps in KNOWN_GAPS.md rather than stated here as rules.
 
 ## The two models (checked 2026-12-12)
 

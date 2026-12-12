@@ -1,0 +1,51 @@
+{
+  "reason": "exit",
+  "mode": "pin-b",
+  "turns": 7,
+  "requests": {
+    "A": 0,
+    "B": 6
+  },
+  "httpStatus": {
+    "A": {},
+    "B": {
+      "200": 6
+    }
+  },
+  "tokens": {
+    "A": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0
+    },
+    "B": {
+      "input": 26900,
+      "output": 594,
+      "cacheRead": 59136
+    }
+  },
+  "referenceCostUsd": {
+    "A": 0,
+    "B": 0.001186384,
+    "total": 0.001186384
+  },
+  "sameTokensAllOnAUsd": 0.01132908,
+  "actualSpendUsd": 0,
+  "prices": {
+    "A": {
+      "input": 0.3,
+      "output": 2.5,
+      "cacheRead": 0.03,
+      "checked": "2026-12-12",
+      "source": "Google Gemini API pricing (gemini-3.5-flash-lite, paid tier)"
+    },
+    "B": {
+      "input": 0.02,
+      "output": 0.096,
+      "cacheRead": 0.01,
+      "checked": "2026-12-12",
+      "source": "OpenRouter model page nvidia/nemotron-3.5-lightning (paid listing; :free variant billed $0)"
+    }
+  },
+  "switches": []
+}

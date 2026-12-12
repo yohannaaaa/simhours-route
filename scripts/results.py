@@ -174,7 +174,72 @@ open("results/per-task.md", "w").write("\n".join(out) + "\n")
 json.dump(totals, open("results/totals.json", "w"), indent=1)
 print("\n".join(summ)); print(); print("\n".join(out))
 
+
+# ---- Required figures per configuration (brief: "How you prove it") ----------
+import statistics, datetime
+def ts(x):
+    return datetime.datetime.fromisoformat(x.replace("Z", "+00:00"))
+pol = json.load(open("router/policy.json"))
+fig = ["| Figure | A | B | Best |", "|---|---|---|---|"]
+F = {}
+for cfg in ["A", "B", "Best"]:
+    lat, wall, passed, n = [], [], 0, 0
+    cached = {"A": 0, "B": 0}; uncached = {"A": 0, "B": 0}; outp = {"A": 0, "B": 0}; sw = 0
+    for t in HELDOUT:
+        i = runs.get((cfg, t))
+        if not i or not i["ran"]:
+            continue
+        n += 1
+        passed += i["reward"] == "1"
+        r = i["receipt"]
+        for m in "AB":
+            cached[m] += r["tokens"][m]["cacheRead"]; uncached[m] += r["tokens"][m]["input"]; outp[m] += r["tokens"][m]["output"]
+        sw += len(r["switches"])
+        tr = i["dir"] + "agent/route/route-trace.jsonl"
+        if os.path.exists(tr):
+            last = None
+            for line in open(tr):
+                ev = json.loads(line)
+                if ev["kind"] == "request":
+                    last = ts(ev["t"])
+                elif ev["kind"] == "turn" and last is not None and (ev.get("usage") or {}).get("output"):
+                    lat.append((ts(ev["t"]) - last).total_seconds()); last = None
+        hr = i["dir"] + "result.json"
+        if os.path.exists(hr):
+            h = json.load(open(hr))
+            try:
+                ae = h.get("agent_execution") or {}
+                a, b = ae.get("started_at"), ae.get("finished_at")
+                if a and b:
+                    wall.append((ts(a) - ts(b)).total_seconds() * -1 / 60)
+            except Exception:
+                pass
+    price = lambda m, k: pol["prices"][m][k] / 1e6
+    c_cached = sum(cached[m] * price(m, "cacheRead") for m in "AB")
+    c_unc = sum(uncached[m] * price(m, "input") for m in "AB")
+    c_out = sum(outp[m] * price(m, "output") for m in "AB")
+    tot_in = sum(cached.values()) + sum(uncached.values())
+    per = (lambda x: f"${x / passed:.4f}") if passed else (lambda x: f"n/a (0 passed; total ${x:.4f})")
+    F[cfg] = [
+        f"{passed}/5 (runs that reached Pi: {n}/5)",
+        "$0 (free tiers)",
+        per(c_cached + c_unc + c_out),
+        per(c_cached), per(c_unc), per(c_out),
+        f"{100 * sum(cached.values()) / tot_in:.1f}%" if tot_in else "–",
+        f"{statistics.median(lat):.1f} s ({len(lat)} calls)" if lat else "–",
+        f"{statistics.median(wall):.1f} min" if wall else "–",
+        str(sw),
+    ]
+labels = ["Tasks passed (of 5 held-out)", "Cost actually paid", "Reference cost per passed task",
+          "  of which cached input", "  of which uncached input", "  of which output",
+          "Cache hit rate (cache-read / all input tokens)", "Median latency per LLM call",
+          "Median wall-clock per task (agent execution)", "Switches"]
+for k, lab in enumerate(labels):
+    fig.append(f"| {lab} | {F['A'][k]} | {F['B'][k]} | {F['Best'][k]} |")
+open("results/figures.md", "w").write("\n".join(fig) + "\n")
+print("\n".join(fig))
+
 # RESULTS.md = written analysis (template) + the generated tables
 tpl = open("results/RESULTS.template.md").read()
-open("RESULTS.md", "w").write(tpl.replace("{{SUMMARY}}", "\n".join(summ)).replace("{{PER_TASK}}", "\n".join(out)))
+open("RESULTS.md", "w").write(tpl.replace("{{FIGURES}}", "\n".join(fig)).replace("{{SUMMARY}}", "\n".join(summ)).replace("{{PER_TASK}}", "\n".join(out)))
 print("\nwrote RESULTS.md")

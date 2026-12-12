@@ -71,6 +71,21 @@ to a file the repo tracks: `jobs/` and `logs/` (where Harbor records its config)
 and redacts them. **Off switch:** `route_mode=off` (or `"mode": "off"` in policy.json)
 makes the extension register nothing.
 
+**Levels of routing.** Implemented: between LLM calls in one session; the next call gets
+Pi's full history unchanged (apart from the signature marks above), so it costs the whole
+prefix at the new model's cold-cache price. Not implemented: sub-task routing (KNOWN_GAPS.md).
+
+**What a switch loses.** The history stays; Pi drops the previous model's thinking blocks,
+Gemini gets no real thought signatures for the other model's calls (bypass value instead),
+and the prompt cache does not transfer. **Compaction** would also reset the cache; the plugin
+does not detect it yet (KNOWN_GAPS.md).
+
+**Does a model change take effect at the next LLM call? Yes (Pi 1.9.1).** Tested in a
+Harbor run: `traces/Best-copier-org__copier-2646.jsonl` has the `switch` at the end of turn 3,
+and the next `request` (turn 4) is model A; in the first test that request reached Gemini and
+got Gemini's own 400 (`evidence/runs/2026-12-12_best-copier_signature-400/`), which can only
+happen if the new model was used for the very next call.
+
 **Tested on real coding tasks.** Not only a smoke test: Configs A, B and Best ran on the
 five held-out SWE-rebench tasks through Harbor (`scripts/run.sh A|B|best`), scored by
 the tasks' own tests. Results and their limits are in RESULTS.md and KNOWN_GAPS.md.

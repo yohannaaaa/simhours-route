@@ -9,6 +9,25 @@ receipt, Pi session and test output is in `evidence/runs/<config>-<task>/`.
 prices in `router/policy.json` (checked 2026-12-12): A $0.30 / $2.50 / $0.03 cache-read,
 B $0.02 / $0.096 / $0.01 per 1M tokens.
 
+## Required figures
+
+Cost actually paid is $0. "Reference cost" prices the provider-reported tokens at the published rates in `router/policy.json`. Latency per call = time from the trace's `request` event to the `turn` event that reported usage (includes pacing-free model time only after the request was sent). Wall-clock = Harbor's `agent_execution` start to finish. Per-passed-task cost is n/a where nothing passed; the total is given instead.
+
+| Figure | A | B | Best |
+|---|---|---|---|
+| Tasks passed (of 5 held-out) | 1/5 (runs that reached Pi: 4/5) | 0/5 (runs that reached Pi: 5/5) | 0/5 (runs that reached Pi: 5/5) |
+| Cost actually paid | $0 (free tiers) | $0 (free tiers) | $0 (free tiers) |
+| Reference cost per passed task | $0.4175 | n/a (0 passed; total $0.0033) | n/a (0 passed; total $0.3182) |
+|   of which cached input | $0.0803 | n/a (0 passed; total $0.0012) | n/a (0 passed; total $0.0818) |
+|   of which uncached input | $0.1602 | n/a (0 passed; total $0.0018) | n/a (0 passed; total $0.1734) |
+|   of which output | $0.1771 | n/a (0 passed; total $0.0003) | n/a (0 passed; total $0.0630) |
+| Cache hit rate (cache-read / all input tokens) | 83.4% | 58.3% | 81.7% |
+| Median latency per LLM call | 2.6 s (105 calls) | 1.4 s (30 calls) | 2.5 s (139 calls) |
+| Median wall-clock per task (agent execution) | 12.9 min | 1.7 min | 14.5 min |
+| Switches | 0 | 0 | 5 |
+
+**Where Best did worse than A:** A passed 1 task (pyinfra); Best passed 0, including pyinfra, where Best was stopped by Harbor's 50-minute timeout after 15 Gemini requests. Best's cache hit rate (81.7%) is close to A's (83.4%), and its total reference cost is lower only because two of its runs were cut short.
+
 ## Summary
 
 | Config | Solved | Runs that reached Pi | Requests A / B | Tokens in / cache-read / out | Switches | Reference cost | Actual spend |

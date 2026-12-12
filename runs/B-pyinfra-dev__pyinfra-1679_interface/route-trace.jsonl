@@ -1,0 +1,22 @@
+{"t":"2026-12-12T16:03:17.943Z","kind":"session_start","mode":"pin-b","startModel":"nvidia/nemotron-3.5-lightning:free","startProvider":"openrouter"}
+{"t":"2026-12-12T16:03:17.967Z","kind":"request","model":"B","n":1,"turn":1}
+{"t":"2026-12-12T16:03:22.865Z","kind":"turn","turn":1,"model":"B","stopReason":"toolUse","toolErrors":0,"edited":false,"usage":{"input":2577,"output":211,"cacheRead":0}}
+{"t":"2026-12-12T16:03:22.869Z","kind":"pace","model":"B","waitMs":15098,"why":"requests per minute"}
+{"t":"2026-12-12T16:03:37.985Z","kind":"request","model":"B","n":2,"turn":2}
+{"t":"2026-12-12T16:03:39.149Z","kind":"turn","turn":2,"model":"B","stopReason":"toolUse","toolErrors":0,"edited":false,"usage":{"input":721,"output":62,"cacheRead":2112}}
+{"t":"2026-12-12T16:03:39.156Z","kind":"pace","model":"B","waitMs":18829,"why":"requests per minute"}
+{"t":"2026-12-12T16:03:57.999Z","kind":"request","model":"B","n":3,"turn":3}
+{"t":"2026-12-12T16:04:03.228Z","kind":"turn","turn":3,"model":"B","stopReason":"toolUse","toolErrors":1,"edited":false,"usage":{"input":5633,"output":465,"cacheRead":0}}
+{"t":"2026-12-12T16:04:03.231Z","kind":"pace","model":"B","waitMs":14768,"why":"requests per minute"}
+{"t":"2026-12-12T16:04:18.021Z","kind":"request","model":"B","n":4,"turn":4}
+{"t":"2026-12-12T16:04:19.871Z","kind":"turn","turn":4,"model":"B","stopReason":"toolUse","toolErrors":0,"edited":false,"usage":{"input":1900,"output":63,"cacheRead":4224}}
+{"t":"2026-12-12T16:04:19.878Z","kind":"pace","model":"B","waitMs":18143,"why":"requests per minute"}
+{"t":"2026-12-12T16:04:38.050Z","kind":"request","model":"B","n":5,"turn":5}
+{"t":"2026-12-12T16:04:39.097Z","kind":"turn","turn":5,"model":"B","stopReason":"toolUse","toolErrors":0,"edited":false,"usage":{"input":1982,"output":67,"cacheRead":4224}}
+{"t":"2026-12-12T16:04:39.099Z","kind":"pace","model":"B","waitMs":18951,"why":"requests per minute"}
+{"t":"2026-12-12T16:04:58.079Z","kind":"request","model":"B","n":6,"turn":6}
+{"t":"2026-12-12T16:04:59.419Z","kind":"turn","turn":6,"model":"B","stopReason":"toolUse","toolErrors":1,"edited":false,"usage":{"input":2068,"output":62,"cacheRead":4224}}
+{"t":"2026-12-12T16:04:59.420Z","kind":"turn","turn":7,"model":"B","stopReason":"aborted","toolErrors":0,"edited":false,"usage":{"input":0,"output":0,"cacheRead":0}}
+{"t":"2026-12-12T16:04:59.421Z","kind":"receipt","referenceCostUsd":0.00053474,"switches":0}
+{"t":"2026-12-12T16:04:59.421Z","kind":"receipt","referenceCostUsd":0.00053474,"switches":0}
+{"t":"2026-12-12T16:04:59.422Z","kind":"receipt","referenceCostUsd":0.00053474,"switches":0}

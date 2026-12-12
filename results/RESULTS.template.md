@@ -9,6 +9,14 @@ receipt, Pi session and test output is in `evidence/runs/<config>-<task>/`.
 prices in `router/policy.json` (checked 2026-12-12): A $0.30 / $2.50 / $0.03 cache-read,
 B $0.02 / $0.096 / $0.01 per 1M tokens.
 
+## Required figures
+
+Cost actually paid is $0. "Reference cost" prices the provider-reported tokens at the published rates in `router/policy.json`. Latency per call = time from the trace's `request` event to the `turn` event that reported usage (includes pacing-free model time only after the request was sent). Wall-clock = Harbor's `agent_execution` start to finish. Per-passed-task cost is n/a where nothing passed; the total is given instead.
+
+{{FIGURES}}
+
+**Where Best did worse than A:** A passed 1 task (pyinfra); Best passed 0, including pyinfra, where Best was stopped by Harbor's 50-minute timeout after 15 Gemini requests. Best's cache hit rate (81.7%) is close to A's (83.4%), and its total reference cost is lower only because two of its runs were cut short.
+
 ## Summary
 
 {{SUMMARY}}
