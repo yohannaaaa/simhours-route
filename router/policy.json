@@ -1,0 +1,17 @@
+{
+  "mode": "route",
+  "models": {
+    "A": { "provider": "google", "id": "gemini-3.5-flash-lite", "label": "Gemini 3.5 Flash-Lite (Google, direct)" },
+    "B": { "provider": "openrouter", "id": "nvidia/nemotron-3.5-lightning:free", "label": "Nemotron 3.5 Lightning :free (OpenRouter)" }
+  },
+  "prices": {
+    "A": { "input": 0.30, "output": 2.50, "cacheRead": 0.03, "checked": "2026-12-12", "source": "Google Gemini API pricing (gemini-3.5-flash-lite, paid tier)" },
+    "B": { "input": 0.02, "output": 0.096, "cacheRead": 0.01, "checked": "2026-12-12", "source": "OpenRouter model page nvidia/nemotron-3.5-lightning (paid listing; :free variant billed $0)" }
+  },
+  "pacing": { "A": { "rpm": 3, "tpm": 110000 }, "B": { "rpm": 3 } },
+  "budgets": { "maxRequestsB": 3, "maxRequestsA": 60 },
+  "stepUp": { "consecutiveToolErrors": 2, "onStatus": [429, 503, 413], "noProgressTurns": 4 },
+  "stepDown": { "minTurnsOnA": 3, "requireColdCache": false, "cacheTtlSeconds": 300 },
+  "expectedOutputTokens": 400,
+  "traceDir": "/logs/agent/route"
+}

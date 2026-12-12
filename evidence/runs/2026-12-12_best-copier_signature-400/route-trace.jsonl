@@ -1,0 +1,15 @@
+{"t":"2026-12-12T08:34:36.150Z","kind":"session_start","mode":"route","startModel":"nvidia/nemotron-3.5-lightning:free","startProvider":"openrouter"}
+{"t":"2026-12-12T08:34:36.189Z","kind":"request","model":"B","n":1,"turn":1}
+{"t":"2026-12-12T08:34:39.318Z","kind":"turn","turn":1,"model":"B","stopReason":"toolUse","toolErrors":0,"edited":false,"usage":{"input":1990,"output":116,"cacheRead":0}}
+{"t":"2026-12-12T08:34:39.321Z","kind":"pace","model":"B","waitMs":16868}
+{"t":"2026-12-12T08:34:56.197Z","kind":"request","model":"B","n":2,"turn":2}
+{"t":"2026-12-12T08:34:58.846Z","kind":"turn","turn":2,"model":"B","stopReason":"toolUse","toolErrors":0,"edited":false,"usage":{"input":2378,"output":59,"cacheRead":0}}
+{"t":"2026-12-12T08:34:58.854Z","kind":"pace","model":"B","waitMs":17343}
+{"t":"2026-12-12T08:35:16.210Z","kind":"request","model":"B","n":3,"turn":3}
+{"t":"2026-12-12T08:35:17.235Z","kind":"turn","turn":3,"model":"B","stopReason":"toolUse","toolErrors":0,"edited":false,"usage":{"input":1318,"output":64,"cacheRead":2112}}
+{"t":"2026-12-12T08:35:17.235Z","kind":"switch","turn":3,"from":"B","to":"A","reason":"B request budget spent","ok":true,"contextTokens":3494,"stayUsd":0.00007334,"switchUsd":0.0020482,"fromCacheWarm":true,"toCacheWarm":false}
+{"t":"2026-12-12T08:35:17.260Z","kind":"request","model":"A","n":1,"turn":4}
+{"t":"2026-12-12T08:35:18.691Z","kind":"turn","turn":4,"model":"A","stopReason":"error","toolErrors":0,"edited":false,"usage":{"input":0,"output":0,"cacheRead":0}}
+{"t":"2026-12-12T08:35:18.710Z","kind":"receipt","referenceCostUsd":0.00015778399999999998,"switches":1}
+{"t":"2026-12-12T08:35:18.710Z","kind":"receipt","referenceCostUsd":0.00015778399999999998,"switches":1}
+{"t":"2026-12-12T08:35:18.712Z","kind":"receipt","referenceCostUsd":0.00015778399999999998,"switches":1}
